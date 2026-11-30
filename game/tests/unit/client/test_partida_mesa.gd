@@ -129,7 +129,7 @@ func test_pinta_la_mano_los_dorsos_del_rival_y_el_mazo() -> void:
 
 func test_las_etiquetas_llevan_el_asiento_y_el_nombre() -> void:
 	await _abrir("guinote", JUGADORES_2, GUINOTE)
-	assert_eq(_etiqueta(0), "J1 · Ana")
+	assert_eq(_etiqueta(0), "J1 · Ana (TÚ)", "tu propio asiento lleva (TÚ)")
 	assert_eq(_etiqueta(1), "J2", "sin nombre, solo el asiento")
 
 
@@ -625,3 +625,22 @@ func test_al_elegir_otro_reverso_cambian_las_cartas_boca_abajo_de_la_mesa() -> v
 	for grupo: Node in _tapete().dorsos.values():
 		for sprite in grupo.get_children():
 			assert_eq((sprite as Sprite2D).texture, Reversos.textura("cachirulo"), "también las que ya estaban puestas")
+
+
+# --- Retoques de la mesa: triunfo a la vista ---
+
+func test_el_triunfo_se_ve_arriba_a_la_derecha() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+
+	var triunfo: Label = _tapete().etiqueta_triunfo
+	assert_not_null(triunfo)
+	assert_true(triunfo.visible)
+	assert_eq(triunfo.text, "TRIUNFO: OROS")
+
+
+func test_en_el_mus_no_hay_letrero_de_triunfo() -> void:
+	await _abrir("mus", JUGADORES_4, MUS)
+
+	var triunfo: Label = _tapete().etiqueta_triunfo
+	assert_true(triunfo == null or not triunfo.visible, "el Mus no tiene triunfo")
+

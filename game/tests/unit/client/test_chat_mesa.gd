@@ -31,6 +31,8 @@ func _abrir(mi_asiento := 0, jugadores: Array = JUGADORES_4, mensajes: Array = [
 	chat.red = red
 	add_child_autofree(chat)
 	chat.configurar(jugadores, mi_asiento)
+	# Empieza minimizado; casi todos estos tests miran el chat abierto.
+	chat.abrir()
 	await wait_frames(1)
 
 
@@ -278,3 +280,17 @@ func test_minimizado_ajustes_va_junto_a_chat_sin_taparlo() -> void:
 	assert_false(abrir.intersects(ajustes), "no se solapan")
 	assert_gt(ajustes.position.x, abrir.position.x, "a la derecha de Chat")
 	assert_almost_eq(ajustes.end.y, abrir.end.y, 0.5, "en la misma línea")
+
+
+func test_empieza_minimizado_para_no_tapar_la_mesa() -> void:
+	red = ClienteRedFalso.new()
+	add_child_autofree(red)
+	chat = ChatMesa.new()
+	chat.red = red
+	add_child_autofree(chat)
+	chat.configurar(JUGADORES_4, 0)
+	await wait_frames(1)
+
+	assert_true(chat.esta_minimizado(), "al empezar la partida el chat está minimizado")
+	assert_true(chat.boton_abrir.visible, "se abre con el botón Chat")
+

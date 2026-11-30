@@ -69,6 +69,8 @@ func _ready() -> void:
 	_construir()
 	get_viewport().size_changed.connect(_colocar)
 	_colocar()
+	# Empieza minimizado para no tapar la mesa; "Chat (n)" avisa de los mensajes nuevos.
+	minimizar()
 
 
 ## Llamar después de add_child. [param jugadores] es el de `partida_iniciada`
