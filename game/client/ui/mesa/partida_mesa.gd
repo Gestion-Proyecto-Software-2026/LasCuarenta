@@ -51,6 +51,8 @@ var chat: Control
 var panel_ajustes: AcceptDialog
 
 var _boton_lobby: Button
+var _boton_abandonar: Button
+var _dialogo_abandonar: ConfirmationDialog
 ## Lo que queda por enseñar, en orden: { "estado": … } o { "resultado": … }.
 var _cola: Array[Dictionary] = []
 var _procesando := false
@@ -82,6 +84,7 @@ func _ready() -> void:
 	tapete.jugada_solicitada.connect(_on_jugada_solicitada)
 	_crear_cuenta_atras()
 	_crear_boton_lobby()
+	_crear_boton_abandonar()
 	_crear_chat()
 
 	red.estado_actualizado.connect(_on_estado_recibido)
@@ -89,6 +92,7 @@ func _ready() -> void:
 	red.partida_terminada.connect(_on_partida_terminada)
 	red.desconectado_del_servidor.connect(_on_servidor_perdido)
 	red.denuncia_actualizada.connect(_on_denuncia_actualizada)
+	red.jugador_abandono.connect(_on_jugador_abandono)
 	# Al reconectarse en plena pausa, la denuncia ya ha llegado (ClienteRed la guarda).
 	_en_pausa = not red.denuncia.is_empty()
 	_turno_por_avisar = _en_pausa
@@ -161,6 +165,55 @@ func _crear_boton_lobby() -> void:
 	_boton_lobby.z_index = 200
 	_boton_lobby.pressed.connect(_on_boton_lobby_pressed)
 	add_child(_boton_lobby)
+
+
+## "Abandonar" está a la vista durante toda la partida y pide confirmación (PBI-17).
+func _crear_boton_abandonar() -> void:
+	_boton_abandonar = Button.new()
+	_boton_abandonar.name = "BotonAbandonar"
+	_boton_abandonar.text = "Abandonar"
+	_boton_abandonar.custom_minimum_size = Vector2(130, 34)
+	_boton_abandonar.add_theme_font_size_override("font_size", 18)
+	_boton_abandonar.z_index = 200
+	_boton_abandonar.position = Vector2(tapete.get_viewport_rect().size.x - 150.0, 8.0)
+	_boton_abandonar.pressed.connect(_on_boton_abandonar_pressed)
+	add_child(_boton_abandonar)
+
+	_dialogo_abandonar = ConfirmationDialog.new()
+	_dialogo_abandonar.name = "DialogoAbandonar"
+	_dialogo_abandonar.title = "Abandonar la partida"
+	_dialogo_abandonar.dialog_text = "¿Abandonar la partida? La darás por perdida."
+	_dialogo_abandonar.ok_button_text = "ABANDONAR"
+	_dialogo_abandonar.cancel_button_text = "CANCELAR"
+	_dialogo_abandonar.confirmed.connect(abandonar)
+	add_child(_dialogo_abandonar)
+
+
+func _on_boton_abandonar_pressed() -> void:
+	_dialogo_abandonar.popup_centered()
+
+
+## Deja la partida y vuelve al lobby.
+func abandonar() -> void:
+	avisar_abandono()
+	get_tree().change_scene_to_file(ESCENA_LOBBY)
+
+
+## Lo que se manda al servidor (sin la navegación, para poder probarlo).
+func avisar_abandono() -> void:
+	red.abandonar_partida()
+	red.desconectar()
+
+
+## Otro jugador ha abandonado: se avisa en la mesa y la partida sigue.
+func _on_jugador_abandono(datos: Dictionary) -> void:
+	var quien: String = str(datos.get("nombre", ""))
+	if quien.is_empty():
+		quien = "Un jugador"
+	var texto := "%s ha abandonado la partida" % quien
+	if datos.get("sustituido", false):
+		texto += ": juega una máquina en su lugar"
+	tapete.avisar_error(texto)
 
 
 # --- Lo que llega del servidor ---
@@ -362,6 +415,7 @@ func _terminar(texto: String) -> void:
 	_en_pausa = false
 	cuenta_atras.parar()
 	chat.marcar_terminada()
+	_boton_abandonar.hide()
 	tapete.mostrar_resultado(texto)
 	_boton_lobby.position = Vector2(tapete.get_viewport_rect().size.x - 200.0, 12.0)
 	_boton_lobby.show()

@@ -561,3 +561,53 @@ func test_el_chat_tiene_el_boton_de_ajustes_y_abre_el_panel() -> void:
 	assert_true(partida.panel_ajustes.visible, "también con el chat minimizado, y es el mismo panel")
 	assert_eq(partida.find_children("PanelAjustes", "", false, false).size(), 1)
 	partida.panel_ajustes.hide()
+
+
+# --- Abandonar la partida (PBI-17) ---
+
+func test_abandonar_esta_a_la_vista_durante_la_partida() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+
+	var boton: Button = partida.find_child("BotonAbandonar", true, false)
+	assert_not_null(boton)
+	assert_true(boton.visible)
+
+
+func test_abandonar_pide_confirmacion_antes_de_salir() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+
+	partida.find_child("BotonAbandonar", true, false).pressed.emit()
+
+	var dialogo: ConfirmationDialog = partida.find_child("DialogoAbandonar", true, false)
+	assert_true(dialogo.visible, "primero se pregunta")
+	assert_false(red.llamadas.has(["abandonar_partida"]), "todavía no se ha abandonado")
+
+
+func test_al_confirmar_se_avisa_al_servidor_y_se_desconecta() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+
+	partida.avisar_abandono()
+
+	assert_true(red.llamadas.has(["abandonar_partida"]))
+	assert_true(red.llamadas.has(["desconectar"]))
+
+
+func test_cuando_otro_abandona_se_avisa_en_la_mesa() -> void:
+	await _abrir("guinote", JUGADORES_4 if false else JUGADORES_2, GUINOTE)
+
+	red.jugador_abandono.emit({"posicion": 1, "nombre": "Luis", "sustituido": true})
+
+	var textos: Array = []
+	for hijo in _tapete().get_children():
+		if hijo is Label and hijo.visible:
+			textos.append(hijo.text)
+	assert_true(textos.has("Luis ha abandonado la partida: juega una máquina en su lugar"), str(textos))
+
+
+func test_al_terminar_la_partida_el_boton_abandonar_se_esconde() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+
+	partida._terminar("Has ganado")
+
+	assert_false(partida.find_child("BotonAbandonar", true, false).visible)
+

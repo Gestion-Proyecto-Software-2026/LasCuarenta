@@ -11,7 +11,7 @@ const FECHA_ISO_RE =
 // Por qué terminó la partida (partidas.causa). La lista vive aquí y no en un
 // CHECK de la base de datos: la derrota por desconexión (HU-013) añadirá
 // "desconexion" sin necesitar una migración.
-const CAUSAS = ["completa", "renuncio"];
+const CAUSAS = ["completa", "renuncio", "abandono"];
 const CAUSA_POR_DEFECTO = "completa";
 
 // Índice único de 005_historial_estadisticas.sql: una sala, una partida.
@@ -132,6 +132,18 @@ function validarResultado(resultado) {
       "resultado.puntos_por_equipo tiene que ser un array de 2 enteros no negativos",
     );
   }
+  // Quienes abandonaron la partida en curso (PBI-17): siempre pierden.
+  const abandonaron = resultado.abandonaron;
+  if (
+    abandonaron !== undefined &&
+    (!Array.isArray(abandonaron) ||
+      !abandonaron.every((u) => typeof u === "string" && UUID_RE.test(u)))
+  ) {
+    throw new ErrorHttp(
+      400,
+      "resultado.abandonaron tiene que ser un array de ids de usuario",
+    );
+  }
   if (resultado.causa !== undefined && !CAUSAS.includes(resultado.causa)) {
     throw new ErrorHttp(
       400,
@@ -248,9 +260,14 @@ async function registrarPartida(body) {
     const partidaId = partidas[0].id;
 
     const puntosPorEquipo = resultado.puntos_por_equipo || [];
+    const abandonaron = (resultado.abandonaron || []).map((u) =>
+      u.toLowerCase(),
+    );
     for (const jugador of jugadores) {
-      const gano = jugador.equipo === resultado.equipo_ganador;
-      const puntos = puntosPorEquipo[jugador.equipo] ?? 0;
+      // Quien abandona pierde y no suma puntos, gane lo que gane su pareja.
+      const abandono = abandonaron.includes(jugador.usuario_id.toLowerCase());
+      const gano = !abandono && jugador.equipo === resultado.equipo_ganador;
+      const puntos = abandono ? 0 : (puntosPorEquipo[jugador.equipo] ?? 0);
       await cliente.query(
         `INSERT INTO partida_jugadores (partida_id, usuario_id, equipo, posicion, puntos_obtenidos, gano)
          VALUES ($1, $2, $3, $4, $5, $6)`,
