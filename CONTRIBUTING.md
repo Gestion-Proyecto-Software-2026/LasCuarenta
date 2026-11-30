@@ -7,7 +7,7 @@ Flujo de trabajo del equipo: ramas, Pull Requests y cuándo se considera una PBI
 ## 1. `main` es la única rama larga viva
 
 - Protegida: ningún commit directo. Todo entra por Pull Request.
-- Un PR necesita al menos **1 revisión aprobada** de otra persona del equipo y los checks de CI (`Backend CI`, `Godot CI`) en verde antes de fusionar.
+- Un PR necesita al menos **1 revisión aprobada** de otra persona del equipo y los checks de CI `backend` (Backend CI) y `godot` (Godot CI) en verde antes de fusionar. GitHub lo exige en la protección de `main`.
 - `main` debe quedar siempre en estado desplegable — nada a medias se fusiona aquí.
 - Las versiones del cliente no usan rama propia: salen de un tag (`v0.1.0`, `v0.2.0`...) sobre `main`, que es lo que dispara `godot-release.yml`.
 

@@ -1,18 +1,30 @@
 name: Godot CI
 
 on:
+  # Sin filtro de rutas en las PR: el check es obligatorio en `main` y tiene
+  # que aparecer siempre. Si la PR no toca la carpeta, el job sale en verde
+  # sin ejecutar nada (ver el paso «cambios»).
   pull_request:
-    paths: ["game/**"]
   push:
     branches: [main]
     paths: ["game/**"]
 
 jobs:
-  test:
+  godot:
+    name: godot
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - name: Comprobar si la PR toca game/
+        id: cambios
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            game:
+              - "game/**"
+              - ".github/workflows/godot-ci.yml"
       - name: Setup Godot
+        if: steps.cambios.outputs.game == 'true' || github.event_name == 'push'
         uses: chickensoft-games/setup-godot@v2
         with:
           version: 4.7.2
@@ -22,10 +34,12 @@ jobs:
       # no está en el repo): los scripts con class_name no cargan, GUT no
       # ejecuta ningún test y aun así terminaba "en verde".
       - name: Importar el proyecto
+        if: steps.cambios.outputs.game == 'true' || github.event_name == 'push'
         working-directory: game
         run: godot --headless --path . --import
       # Requiere tener el addon GUT instalado en game/addons/gut
       - name: Run GUT tests (headless)
+        if: steps.cambios.outputs.game == 'true' || github.event_name == 'push'
         working-directory: game
         shell: bash
         run: |
