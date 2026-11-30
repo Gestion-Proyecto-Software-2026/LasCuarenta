@@ -1,0 +1,28 @@
+# Responsables de revisión por carpeta. GitHub pide revisión automáticamente
+# a estas personas cuando una PR toca sus archivos (no bloquea: la protección
+# de `main` exige 1 aprobación de cualquiera del equipo).
+# Se asignan según quién más ha trabajado en cada parte (git log); hay dos por
+# carpeta para que siempre haya alguien distinto del autor.
+# La última regla que coincide es la que manda.
+
+# Por defecto
+*                           @dex-sys @carlosalejoss
+
+# Backend REST
+/backend/                   @dex-sys @carlosalejoss
+
+# Servidor de partida, motores de reglas y código compartido
+/game/server/               @carlosalejoss @lorenzoduarte4710-gitHub
+/game/server/game_engine/   @carlosalejoss @kojspa
+/game/shared/               @carlosalejoss @lorenzoduarte4710-gitHub
+
+# Cliente Godot
+/game/client/               @dex-sys @lorenzoduarte4710-gitHub
+
+# Documentación
+/docs/                      @carlosalejoss @dex-sys
+
+# CI, despliegue y configuración del repositorio
+/.github/                   @dex-sys @lorenzoduarte4710-gitHub
+/infra/                     @dex-sys @carlosalejoss
+/docker-compose.yml         @dex-sys @carlosalejoss
