@@ -133,6 +133,8 @@ func recibir(peer_id: int, mensaje: Dictionary) -> void:
 			_pedir_empezar(peer_id)
 		MensajesRed.ACTUALIZAR_SALA:
 			_pedir_actualizar(peer_id)
+		MensajesRed.ABANDONAR_PARTIDA:
+			_abandonar(peer_id)
 		_:
 			_jugar(peer_id, tipo, payload)
 
@@ -175,6 +177,9 @@ func _unirse(peer_id: int, payload: Dictionary) -> void:
 			return
 	if not sala.posicion_de_usuario.has(usuario_id):
 		_rechazar(peer_id, "No eres participante de esta sala")
+		return
+	if sala.abandonaron.has(usuario_id):
+		_rechazar(peer_id, "Has abandonado esta partida")
 		return
 	var posicion: int = sala.posicion_de_usuario[usuario_id]
 	var peer_anterior: int = sala.peer_en_posicion.get(posicion, -1)
@@ -387,6 +392,40 @@ func _difundir_espera(sala: SalaActiva) -> void:
 	var vista := sala.vista_espera()
 	for posicion: int in sala.peer_en_posicion:
 		_enviar(sala.peer_en_posicion[posicion], MensajesRed.SALA_ACTUALIZADA, vista)
+
+
+## Quien abandona una partida en curso la pierde (PBI-17). A dos jugadores, gana el
+## rival al momento. A cuatro, su asiento lo juega una máquina normal y la partida
+## sigue para los demás; en el historial queda como derrota suya. Cerrar el programa
+## no es abandonar: el servidor lo trata como un jugador ausente (PBI-14).
+func _abandonar(peer_id: int) -> void:
+	var sala := _sala_del_peer(peer_id)
+	if sala == null:
+		_enviar_error(peer_id, "Primero tienes que unirte a una partida")
+		return
+	if not sala.en_curso():
+		_enviar_error(peer_id, "Solo se puede abandonar una partida en curso")
+		return
+	var posicion := sala.posicion_de_peer(peer_id)
+	var usuario_id: String = sala.usuario_en_posicion.get(posicion, "")
+	if posicion == -1 or usuario_id.is_empty():
+		return
+	sala.abandonaron.append(usuario_id)
+	sala.peer_en_posicion.erase(posicion)
+	_sala_de_peer.erase(peer_id)
+	sala.limite_de.erase(posicion)
+	var nombre: String = sala.nombre_en_posicion.get(posicion, "")
+	var sustituido := sala.capacidad > 2
+	if sustituido:
+		sala.maquinas[posicion] = FabricaDeMaquinas.para_juego(sala.juego, sala.capacidad,
+			JugadorMaquina.Dificultad.NORMAL)
+		sala.relevos[posicion] = true
+		sala.maquina_lista_en = int(reloj.call()) + _retardo_de_maquina()
+	_a_toda_la_sala(sala, MensajesRed.JUGADOR_ABANDONO,
+		{"posicion": posicion, "nombre": nombre, "sustituido": sustituido})
+	if not sustituido:
+		var rival := 1 - posicion
+		_terminar(sala, sala.motor.resultado_anticipado(sala.estado, MotorDeJuego.equipo_de(rival)), "abandono")
 
 
 ## Cualquiera de la sala de espera puede pedir que se relea (el creador lo hace
@@ -613,8 +652,14 @@ func _terminar(sala: SalaActiva, resultado: Dictionary = {}, causa := "completa"
 		resultado = sala.motor.calcular_resultado(sala.estado)
 	# Antes de avisar a nadie: así los jugadores y el historial ven lo mismo.
 	resultado["causa"] = causa
-	if not sala.maquinas.is_empty():
-		resultado["contra_maquina"] = true  # no cuenta para el ranking (PBI-20)
+	# Una máquina sentada antes de empezar hace que no cuente para el ranking (PBI-20);
+	# la que entra porque alguien abandona (PBI-17), no.
+	var maquinas_de_origen := sala.maquinas.keys().filter(
+		func(posicion: int) -> bool: return not sala.relevos.has(posicion))
+	if not maquinas_de_origen.is_empty():
+		resultado["contra_maquina"] = true
+	if not sala.abandonaron.is_empty():
+		resultado["abandonaron"] = sala.abandonaron.duplicate()
 	sala.terminada = true
 	sala.limite_de.clear()
 	sala.pausada_desde = -1

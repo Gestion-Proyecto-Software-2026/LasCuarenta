@@ -43,6 +43,13 @@ var pausada_desde := -1
 
 ## posicion -> JugadorMaquina: las plazas que juega el propio servidor (PBI-20).
 var maquinas: Dictionary = {}
+## Usuarios que han abandonado la partida en curso (PBI-17): pierden, y no pueden
+## volver a su asiento.
+var abandonaron: Array[String] = []
+## Asientos que tenía una persona y ha pasado a jugar una máquina porque se fue.
+## Siguen en [member maquinas]; este diccionario solo los distingue de las máquinas
+## que se sentaron antes de empezar (esas hacen que la partida no cuente en el ranking).
+var relevos: Dictionary = {}
 ## Cuándo, según el reloj del servidor, puede jugar la siguiente máquina: así
 ## tardan un poco en responder, como una persona.
 var maquina_lista_en := 0

@@ -129,7 +129,7 @@ func test_pinta_la_mano_los_dorsos_del_rival_y_el_mazo() -> void:
 
 func test_las_etiquetas_llevan_el_asiento_y_el_nombre() -> void:
 	await _abrir("guinote", JUGADORES_2, GUINOTE)
-	assert_eq(_etiqueta(0), "J1 · Ana")
+	assert_eq(_etiqueta(0), "J1 · Ana (TÚ)", "tu propio asiento lleva (TÚ)")
 	assert_eq(_etiqueta(1), "J2", "sin nombre, solo el asiento")
 
 
@@ -561,3 +561,86 @@ func test_el_chat_tiene_el_boton_de_ajustes_y_abre_el_panel() -> void:
 	assert_true(partida.panel_ajustes.visible, "también con el chat minimizado, y es el mismo panel")
 	assert_eq(partida.find_children("PanelAjustes", "", false, false).size(), 1)
 	partida.panel_ajustes.hide()
+
+
+# --- Abandonar la partida (PBI-17) ---
+
+func test_abandonar_esta_a_la_vista_durante_la_partida() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+
+	var boton: Button = partida.find_child("BotonAbandonar", true, false)
+	assert_not_null(boton)
+	assert_true(boton.visible)
+
+
+func test_abandonar_pide_confirmacion_antes_de_salir() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+
+	partida.find_child("BotonAbandonar", true, false).pressed.emit()
+
+	var dialogo: ConfirmationDialog = partida.find_child("DialogoAbandonar", true, false)
+	assert_true(dialogo.visible, "primero se pregunta")
+	assert_false(red.llamadas.has(["abandonar_partida"]), "todavía no se ha abandonado")
+
+
+func test_al_confirmar_se_avisa_al_servidor_y_se_desconecta() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+
+	partida.avisar_abandono()
+
+	assert_true(red.llamadas.has(["abandonar_partida"]))
+	assert_true(red.llamadas.has(["desconectar"]))
+
+
+func test_cuando_otro_abandona_se_avisa_en_la_mesa() -> void:
+	await _abrir("guinote", JUGADORES_4 if false else JUGADORES_2, GUINOTE)
+
+	red.jugador_abandono.emit({"posicion": 1, "nombre": "Luis", "sustituido": true})
+
+	var textos: Array = []
+	for hijo in _tapete().get_children():
+		if hijo is Label and hijo.visible:
+			textos.append(hijo.text)
+	assert_true(textos.has("Luis ha abandonado la partida: juega una máquina en su lugar"), str(textos))
+
+
+func test_al_terminar_la_partida_el_boton_abandonar_se_esconde() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+
+	partida._terminar("Has ganado")
+
+	assert_false(partida.find_child("BotonAbandonar", true, false).visible)
+
+
+# --- Reverso de las cartas (PBI-23) ---
+
+func test_al_elegir_otro_reverso_cambian_las_cartas_boca_abajo_de_la_mesa() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+	var antes: Texture2D = _tapete()._textura_dorso
+
+	_tapete()._cambiar_reverso("cachirulo")
+
+	assert_ne(_tapete()._textura_dorso, antes, "la mesa usa el reverso nuevo")
+	assert_eq(_tapete()._textura_dorso, Reversos.textura("cachirulo"))
+	for grupo: Node in _tapete().dorsos.values():
+		for sprite in grupo.get_children():
+			assert_eq((sprite as Sprite2D).texture, Reversos.textura("cachirulo"), "también las que ya estaban puestas")
+
+
+# --- Retoques de la mesa: triunfo a la vista ---
+
+func test_el_triunfo_se_ve_arriba_a_la_derecha() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+
+	var triunfo: Label = _tapete().etiqueta_triunfo
+	assert_not_null(triunfo)
+	assert_true(triunfo.visible)
+	assert_eq(triunfo.text, "TRIUNFO: OROS")
+
+
+func test_en_el_mus_no_hay_letrero_de_triunfo() -> void:
+	await _abrir("mus", JUGADORES_4, MUS)
+
+	var triunfo: Label = _tapete().etiqueta_triunfo
+	assert_true(triunfo == null or not triunfo.visible, "el Mus no tiene triunfo")
+

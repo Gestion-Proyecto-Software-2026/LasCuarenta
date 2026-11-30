@@ -198,12 +198,12 @@ En `POST /interno/partidas`, `resultado` es lo que devuelve `calcular_resultado`
 Validación del body (`400 { error }` antes de tocar la base de datos):
 - `sala_id`: UUID.
 - `jugadores`: array no vacío, sin `usuario_id` ni posiciones repetidos (`"un jugador aparece más de una vez"` / `"dos jugadores en la misma posicion"`). Cada `usuario_id` es un UUID, `posicion` un entero de 0 a 3 y `equipo` un entero, 0 o 1.
-- `resultado`: objeto con `equipo_ganador` 0 o 1. `puntos_por_equipo`, si viene, son 2 enteros ≥ 0. `causa`, si viene, es `completa` o `renuncio`; si no viene, `completa`. Ningún texto de `resultado`, ni ninguna clave, puede llevar el carácter nulo (`\u0000`) ni UTF-16 mal formado, porque `resultado_json` es JSONB y PostgreSQL no los admite.
+- `resultado`: objeto con `equipo_ganador` 0 o 1. `puntos_por_equipo`, si viene, son 2 enteros ≥ 0. `causa`, si viene, es `completa`, `renuncio` o `abandono`; si no viene, `completa`. `abandonaron`, si viene, es un array de ids de usuario: esos jugadores abandonaron la partida en curso (PBI-17) y siempre cuentan como derrota y sin puntos, gane lo que gane su equipo. `contra_maquina`, si viene y es `true`, excluye la partida del ranking (PBI-20). Ningún texto de `resultado`, ni ninguna clave, puede llevar el carácter nulo (`\u0000`) ni UTF-16 mal formado, porque `resultado_json` es JSONB y PostgreSQL no los admite.
 - `fecha_inicio` y `fecha_fin`: opcionales, en ISO 8601 con fecha, hora y zona horaria (`Z` o `±hh:mm`), p. ej. `2026-11-18T10:24:13Z`, y con el año, ya pasado a UTC, entre 1 y 9999; se guardan en UTC. Si vienen las dos, `fecha_inicio` no puede ser posterior a `fecha_fin`. Sin `fecha_fin` se usa la hora del backend al registrar (`now()`), y sin `fecha_inicio`, la misma que `fecha_fin`.
 
 Además, si algún `usuario_id` tiene forma de UUID pero no corresponde a ninguna cuenta, el backend responde `400 { error: "algún jugador no existe" }`. Este 400 no sale de la validación del body, sino de la clave foránea de `partida_jugadores` (código `23503` de PostgreSQL), ya dentro de la transacción, que se deshace entera (`ROLLBACK`). Como es un 4xx, el servidor de partida no lo reintenta (ver "Registro desde el servidor de partida").
 
-**Causa.** `causa` dice por qué terminó la partida: `completa` (se jugó hasta el final) o `renuncio` (renuncio admitido en el chat, PBI-08). La lista válida es la constante `CAUSAS` de `internoService.js`, no un CHECK de la base de datos: cuando se implemente la derrota por desconexión (HU-013), añadir `desconexion` será tocar esa constante, sin migración.
+**Causa.** `causa` dice por qué terminó la partida: `completa` (se jugó hasta el final), `abandono` (uno de dos jugadores abandonó, PBI-17) o `renuncio` (renuncio admitido en el chat, PBI-08). La lista válida es la constante `CAUSAS` de `internoService.js`, no un CHECK de la base de datos: cuando se implemente la derrota por desconexión (HU-013), añadir `desconexion` será tocar esa constante, sin migración.
 
 **Idempotencia.** Una sala aloja una sola partida: si ya hay una fila en `partidas` con ese `sala_id`, el backend responde `409` sin escribir nada. Así un reintento del servidor de partida no duplica el resultado. Se comprueba dentro de la transacción; si aun así llegan a la vez dos registros de la misma sala, el índice único `partidas(sala_id)` hace fallar al segundo (código `23505` de PostgreSQL), y se responde el mismo `409`.
 
@@ -242,6 +242,7 @@ Mensajes sobre ENet (UDP) con formato `{ tipo, payload }` (`payload` siempre es 
 | `chat_enviar` | `{ mensaje }` | PBI-08: estando en una sala, antes, durante y después de la partida (ver "Chat de la partida") |
 | `empezar_partida` | — | PBI-09: solo el creador, en la sala de espera, con todos los asientos ocupados y conectados |
 | `actualizar_sala` | — | PBI-09: en la sala de espera, para que el servidor relea la sala del backend (el creador lo envía tras expulsar a alguien por REST) |
+| `abandonar_partida` | — | PBI-17: con la partida en curso. Quien la envía pierde. A 2 jugadores gana el rival (`causa: abandono`); a 4, su asiento lo juega una máquina normal y la partida sigue. Cerrar el programa no es abandonar: el servidor lo trata como ausente (PBI-14) |
 | `denunciar_chat` | `{ mensaje_id }` | PBI-08: un rival de quien escribió el mensaje, con la partida en juego (ver "Denuncias del chat") |
 | `admitir_denuncia` / `no_admitir_denuncia` | — | PBI-08: cualquiera de la parte denunciada, con una denuncia pendiente |
 
@@ -255,6 +256,7 @@ Mensajes sobre ENet (UDP) con formato `{ tipo, payload }` (`payload` siempre es 
 | `partida_terminada` | `{ resultado }` — lo que da `calcular_resultado` (§7) más `causa` (`completa` o `renuncio`, §5 Interno) | Al finalizar |
 | `chat_mensaje` | `{ id, usuario_id, posicion, equipo, nombre, mensaje, durante_partida }` | PBI-08: a todos los de la sala (también a quien lo escribió) al recibir un `chat_enviar` válido |
 | `chat_historial` | `{ mensajes: [chat_mensaje…] }` | PBI-08: a quien se une o se reconecta a la sala |
+| `jugador_abandono` | `{ posicion, nombre, sustituido }` | PBI-17: a los que siguen en la partida, cuando alguien la abandona; `sustituido` es `true` si su asiento pasa a una máquina |
 | `denuncia_chat` | `{ estado, mensaje_id, mensaje, denunciante, denunciado, equipo_denunciado, segundos, respondido_por }` | PBI-08: a todos los de la sala, cuando una denuncia empieza (`pendiente`) y cuando se resuelve (`admitida`, `no_admitida` o `caducada`) |
 | `error` | `{ mensaje }` | Jugada inválida, turno equivocado, etc. El mensaje explica el motivo cuando el motor lo sabe ("Tienes que asistir: echa una carta de oros.") |
 

@@ -95,7 +95,7 @@ func _responder(mano: Array[Carta], baza: Array, triunfo: Carta.Palo, vista: Dic
 		if dificultad == Dificultad.DIFICIL and soy_el_ultimo:
 			return _la_que_mas_puntos_da(mano, triunfo)
 		return _la_mas_barata(mano, triunfo)
-	var ganadoras := mano.filter(func(c: Carta) -> bool: return MotorGuinote.gana_a(c, mejor, triunfo))
+	var ganadoras := mano.filter(func(c: Carta) -> bool: return _gana_a(c, mejor, triunfo, yo))
 	if ganadoras.is_empty():
 		return _la_mas_barata(mano, triunfo)
 	var sin_triunfo := ganadoras.filter(func(c: Carta) -> bool: return c.palo != triunfo)
@@ -109,6 +109,14 @@ func _responder(mano: Array[Carta], baza: Array, triunfo: Carta.Palo, vista: Dic
 
 
 # --- Criterios sobre cartas -----------------------------------------------
+
+## Si [param retadora], jugada ahora por [param yo], le gana a [param mejor], la carta
+## que va ganando la baza. Lo decide el motor de este juego: en el Tute el caballo
+## gana a la sota, y en el Guiñote es al revés.
+func _gana_a(retadora: Carta, mejor: Carta, triunfo: Carta.Palo, yo: int) -> bool:
+	var jugadas: Array[Dictionary] = [{"jugador_id": -1, "carta": mejor}, {"jugador_id": yo, "carta": retadora}]
+	return _reglas.ganador_en(jugadas, triunfo) == yo
+
 
 func _mejor_cante(vista: Dictionary, validas: Array[Dictionary]) -> Dictionary:
 	var elegido := {}

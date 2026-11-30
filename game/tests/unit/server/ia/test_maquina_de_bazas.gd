@@ -104,3 +104,48 @@ func test_dificil_gana_a_facil_en_guinote_y_tute() -> void:
 	assert_gt(_enfrentar("guinote", 2, dificil, facil, 40), 32, "Guiñote a 2")
 	assert_gt(_enfrentar("guinote", 4, dificil, facil, 40), 29, "Guiñote a 4")
 	assert_gt(_enfrentar("tute", 2, dificil, facil, 40), 32, "Tute a 2")
+
+
+## Cada juego decide quién gana la baza con su propio orden de cartas: en el Tute el
+## caballo gana a la sota (en el Guiñote, al revés).
+func _vista_con_baza(mano: Array, baza: Array) -> Dictionary:
+	return {"fase": "arrastre", "turno": 0, "palo_triunfo": "oros", "cartas_en_mazo": 0,
+		"cartas_por_jugador": [mano.size(), mano.size()], "mi_mano": mano, "baza_actual": baza, "ultima_baza": {}}
+
+
+func _jugadas_de_cartas(mano: Array) -> Array[Dictionary]:
+	var jugadas: Array[Dictionary] = []
+	for id: String in mano:
+		jugadas.append({"tipo": "jugar_carta", "carta_id": id})
+	return jugadas
+
+
+func test_en_el_tute_el_caballo_le_gana_a_la_sota() -> void:
+	var mano := ["espadas_11", "copas_2"]
+	var maquina := FabricaDeMaquinas.para_juego("tute", 2, JugadorMaquina.Dificultad.NORMAL)
+
+	var jugada := maquina.decidir(_vista_con_baza(mano, [{"jugador_id": 1, "carta_id": "espadas_10"}]),
+		_jugadas_de_cartas(mano))
+
+	assert_eq(jugada["carta_id"], "espadas_11", "el caballo de espadas gana a la sota de espadas")
+
+
+func test_en_el_guinote_la_sota_le_gana_al_caballo() -> void:
+	var mano := ["espadas_10", "copas_2"]
+	var maquina := FabricaDeMaquinas.para_juego("guinote", 2, JugadorMaquina.Dificultad.NORMAL)
+
+	var jugada := maquina.decidir(_vista_con_baza(mano, [{"jugador_id": 1, "carta_id": "espadas_11"}]),
+		_jugadas_de_cartas(mano))
+
+	assert_eq(jugada["carta_id"], "espadas_10", "la sota de espadas gana al caballo de espadas")
+
+
+func test_en_el_guinote_el_caballo_no_gana_a_la_sota_y_se_tira_la_carta_barata() -> void:
+	var mano := ["espadas_11", "copas_2"]
+	var maquina := FabricaDeMaquinas.para_juego("guinote", 2, JugadorMaquina.Dificultad.NORMAL)
+
+	var jugada := maquina.decidir(_vista_con_baza(mano, [{"jugador_id": 1, "carta_id": "espadas_10"}]),
+		_jugadas_de_cartas(mano))
+
+	assert_eq(jugada["carta_id"], "copas_2", "no puede ganar, así que tira la que menos vale")
+

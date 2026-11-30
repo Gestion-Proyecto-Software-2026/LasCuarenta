@@ -18,6 +18,7 @@ signal error_recibido(mensaje: String)
 signal chat_recibido(mensaje: Dictionary)
 signal chat_reiniciado(mensajes: Array)
 signal denuncia_actualizada(denuncia: Dictionary)
+signal jugador_abandono(datos: Dictionary)
 
 var sala_id := ""
 var servidor_direccion := "bucle"
@@ -51,6 +52,10 @@ func empezar_partida() -> void:
 
 func actualizar_sala() -> void:
 	enviar(MensajesRed.ACTUALIZAR_SALA)
+
+
+func abandonar_partida() -> void:
+	enviar(MensajesRed.ABANDONAR_PARTIDA)
 
 
 func enviar(tipo: String, payload: Dictionary = {}) -> void:
@@ -93,3 +98,5 @@ func _on_mensaje_para(para: int, mensaje: Dictionary) -> void:
 		MensajesRed.DENUNCIA_CHAT:
 			denuncia = payload if payload.get("estado") == "pendiente" else {}
 			denuncia_actualizada.emit(payload)
+		MensajesRed.JUGADOR_ABANDONO:
+			jugador_abandono.emit(payload)

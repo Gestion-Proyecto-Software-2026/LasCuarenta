@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://client/ui/fondo/fondo_menu.tscn" id="99_fondo"]
 [ext_resource type="Script" path="res://client/ui/recuperar/recuperar.gd" id="1_recuperar"]
 [ext_resource type="Texture2D" path="res://client/assets/cartas/espadas_1.png" id="2_espadas1"]
 [ext_resource type="Texture2D" uid="uid://cslc0lwnsgx7r" path="res://client/assets/cartas/reverso.png" id="3_reverso"]
@@ -22,14 +23,8 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_recuperar")
 
-[node name="Fondo" type="ColorRect" parent="."]
+[node name="Fondo" parent="." instance=ExtResource("99_fondo")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0.055, 0.231, 0.165, 1)
 
 [node name="CartasDecorativas" type="Control" parent="."]
 layout_mode = 1
@@ -50,26 +45,6 @@ pivot_offset = Vector2(75, 115)
 rotation_degrees = -12.0
 modulate = Color(1, 1, 1, 0.85)
 texture = ExtResource("2_espadas1")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="CartaEsquinaB" type="TextureRect" parent="CartasDecorativas"]
-layout_mode = 1
-anchors_preset = 3
-anchor_left = 1.0
-anchor_top = 1.0
-anchor_right = 1.0
-anchor_bottom = 1.0
-offset_left = -110.0
-offset_top = -190.0
-offset_right = 40.0
-offset_bottom = 40.0
-grow_horizontal = 0
-grow_vertical = 0
-pivot_offset = Vector2(75, 115)
-rotation_degrees = 12.0
-modulate = Color(1, 1, 1, 0.85)
-texture = ExtResource("3_reverso")
 expand_mode = 1
 stretch_mode = 5
 
