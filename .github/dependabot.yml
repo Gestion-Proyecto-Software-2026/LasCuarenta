@@ -1,0 +1,36 @@
+# Actualizaciones automáticas de dependencias. Dependabot abre PR semanales
+# que pasan por la CI y la revisión como cualquier otra.
+version: 2
+updates:
+  # Dependencias npm del backend
+  - package-ecosystem: npm
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+      timezone: Europe/Madrid
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+    labels: ["área: backend", "dependencias"]
+    groups:
+      # Las de desarrollo (ESLint, Prettier, Jest…) en una sola PR
+      desarrollo:
+        dependency-type: development
+        update-types: [minor, patch]
+      produccion:
+        dependency-type: production
+        update-types: [patch]
+
+  # Acciones de GitHub usadas en los workflows
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+      timezone: Europe/Madrid
+    commit-message:
+      prefix: "chore(ci)"
+    labels: ["área: ci/devops", "dependencias"]
+    groups:
+      acciones:
+        patterns: ["*"]
