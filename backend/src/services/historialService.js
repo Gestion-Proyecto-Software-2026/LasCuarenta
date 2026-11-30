@@ -95,8 +95,9 @@ function formatearPartida(fila) {
 }
 
 // GET /api/usuarios/:id/historial — partidas terminadas, de la más reciente a la
-// más antigua (PBI-06). puntos_rival es lo de cualquier jugador del otro equipo:
-// todos los de un equipo tienen los mismos puntos_obtenidos.
+// más antigua (PBI-06). puntos_rival sale del marcador de la partida (resultado_json),
+// porque con máquinas (PBI-20) el equipo rival puede no tener ninguna persona guardada;
+// num_jugadores es el tamaño de la sala, que cuenta también a las máquinas.
 async function listarHistorial(id, solicitanteId, { juego, limite } = {}) {
   const usuarioId = resolverUsuario(id, solicitanteId);
   const filtroJuego = validarJuego(juego);
@@ -107,8 +108,12 @@ async function listarHistorial(id, solicitanteId, { juego, limite } = {}) {
     `SELECT p.id AS partida_id, p.sala_id, p.juego, p.fecha_inicio, p.fecha_fin, p.causa,
             p.resultado_json->>'motivo' AS motivo,
             yo.equipo, yo.gano, yo.puntos_obtenidos AS puntos_equipo,
-            COALESCE(MAX(o.puntos_obtenidos) FILTER (WHERE o.equipo IS DISTINCT FROM yo.equipo), 0)::int AS puntos_rival,
-            COUNT(o.usuario_id)::int AS num_jugadores,
+            COALESCE(
+              (p.resultado_json->'puntos_por_equipo'->>(1 - yo.equipo))::int,
+              MAX(o.puntos_obtenidos) FILTER (WHERE o.equipo IS DISTINCT FROM yo.equipo),
+              0
+            )::int AS puntos_rival,
+            COALESCE(s.capacidad, COUNT(o.usuario_id))::int AS num_jugadores,
             COALESCE(
               json_agg(
                 json_build_object(
@@ -122,10 +127,11 @@ async function listarHistorial(id, solicitanteId, { juego, limite } = {}) {
             ) AS otros
      FROM partida_jugadores yo
      JOIN partidas p ON p.id = yo.partida_id
+     LEFT JOIN salas s ON s.id = p.sala_id
      JOIN partida_jugadores o ON o.partida_id = p.id
      JOIN usuarios u ON u.id = o.usuario_id
      WHERE yo.usuario_id = $1 AND ($2::text IS NULL OR p.juego = $2)
-     GROUP BY p.id, yo.usuario_id, yo.equipo, yo.gano, yo.puntos_obtenidos
+     GROUP BY p.id, s.capacidad, yo.usuario_id, yo.equipo, yo.gano, yo.puntos_obtenidos
      ORDER BY p.fecha_fin DESC NULLS LAST, p.id DESC
      LIMIT $3`,
     [usuarioId, filtroJuego, maximo],

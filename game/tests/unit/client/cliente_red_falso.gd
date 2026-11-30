@@ -1,5 +1,5 @@
 extends Node
-## Doble de ClienteRed para los tests de espera.gd y partida.gd: mismas señales
+## Doble de ClienteRed para los tests de espera.gd y de la mesa (partida_mesa.gd): mismas señales
 ## y funciones, sin ENet de verdad. Cada test dispara las señales a mano para
 ## simular lo que mandaría el servidor.
 
@@ -16,6 +16,7 @@ signal error_recibido(mensaje: String)
 signal chat_recibido(mensaje: Dictionary)
 signal chat_reiniciado(mensajes: Array)
 signal denuncia_actualizada(denuncia: Dictionary)
+signal jugador_abandono(datos: Dictionary)
 
 var sala_id := ""
 var servidor_direccion := "localhost:9000"
@@ -45,6 +46,10 @@ func unirse_partida(usuario_id: String, token: String) -> void:
 
 func empezar_partida() -> void:
 	llamadas.append(["empezar_partida"])
+
+
+func abandonar_partida() -> void:
+	llamadas.append(["abandonar_partida"])
 
 
 func actualizar_sala() -> void:

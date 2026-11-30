@@ -118,3 +118,35 @@ func test_pulsar_la_casilla_de_animaciones_cambia_y_guarda_el_ajuste() -> void:
 	assert_true(FileAccess.file_exists(RUTA), "se guarda sin tener que confirmar")
 	panel.casilla_animaciones.button_pressed = true
 	assert_true(ajustes.animaciones)
+
+
+# --- Reverso de las cartas (PBI-23) ---
+
+func test_hay_un_boton_por_reverso_con_su_imagen() -> void:
+	await _abrir()
+
+	assert_eq(panel.botones_reverso.size(), Reversos.IDS.size())
+	for id: String in Reversos.IDS:
+		var boton: Button = panel.botones_reverso[id]
+		assert_not_null(boton.icon, "el reverso %s tiene vista previa" % id)
+		assert_eq(boton.text, Reversos.NOMBRES[id])
+
+
+func test_el_reverso_elegido_sale_marcado() -> void:
+	ajustes.poner_reverso("liso")
+	await _abrir()
+
+	assert_true((panel.botones_reverso["liso"] as Button).button_pressed)
+	assert_false((panel.botones_reverso["clasico"] as Button).button_pressed)
+
+
+func test_pulsar_un_reverso_lo_cambia_y_lo_guarda() -> void:
+	await _abrir()
+
+	(panel.botones_reverso["cachirulo"] as Button).pressed.emit()
+
+	assert_eq(ajustes.reverso, "cachirulo")
+	var otra: Node = AjustesScript.new()
+	otra.ruta = RUTA
+	add_child_autofree(otra)
+	assert_eq(otra.reverso, "cachirulo", "se recuerda")

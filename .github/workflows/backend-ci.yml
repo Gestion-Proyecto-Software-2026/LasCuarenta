@@ -1,24 +1,40 @@
 name: Backend CI
 
 on:
+  # Sin filtro de rutas en las PR: el check es obligatorio en `main` y tiene
+  # que aparecer siempre. Si la PR no toca la carpeta, el job sale en verde
+  # sin ejecutar nada (ver el paso «cambios»).
   pull_request:
-    paths: ["backend/**"]
   push:
     branches: [main]
     paths: ["backend/**"]
 
 jobs:
-  test:
+  backend:
+    name: backend
     runs-on: ubuntu-latest
     defaults:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v7
+      - name: Comprobar si la PR toca backend/
+        id: cambios
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            backend:
+              - "backend/**"
+              - ".github/workflows/backend-ci.yml"
+      - uses: actions/setup-node@v7
+        if: steps.cambios.outputs.backend == 'true' || github.event_name == 'push'
         with:
           node-version: 20
       - run: npm ci
+        if: steps.cambios.outputs.backend == 'true' || github.event_name == 'push'
       - run: npm run lint
+        if: steps.cambios.outputs.backend == 'true' || github.event_name == 'push'
       - run: npm run format:check
+        if: steps.cambios.outputs.backend == 'true' || github.event_name == 'push'
       - run: npm test
+        if: steps.cambios.outputs.backend == 'true' || github.event_name == 'push'

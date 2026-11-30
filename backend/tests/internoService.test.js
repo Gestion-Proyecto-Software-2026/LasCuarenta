@@ -43,6 +43,12 @@ describe("internoService.obtenerSala", () => {
           { usuario_id: USUARIO_ID, posicion: 0, nombre_visible: "Ana" },
           { usuario_id: "otro", posicion: 1, nombre_visible: "Luis" },
         ],
+      })
+      .mockResolvedValueOnce({
+        rows: [
+          { posicion: 2, dificultad: "dificil" },
+          { posicion: 3, dificultad: "facil" },
+        ],
       });
 
     const sala = await internoService.obtenerSala(SALA_ID);
@@ -52,6 +58,10 @@ describe("internoService.obtenerSala", () => {
       juego: "guinote",
       estado: "esperando",
       capacidad: 4,
+      maquinas: [
+        { posicion: 2, equipo: 0, dificultad: "dificil" },
+        { posicion: 3, equipo: 1, dificultad: "facil" },
+      ],
       participantes: [
         {
           usuario_id: USUARIO_ID,
@@ -62,6 +72,21 @@ describe("internoService.obtenerSala", () => {
         { usuario_id: "otro", posicion: 1, equipo: 1, nombre_visible: "Luis" },
       ],
     });
+  });
+
+  it("una sala sin máquinas trae la lista vacía", async () => {
+    pool.query
+      .mockResolvedValueOnce({
+        rows: [
+          { id: SALA_ID, juego: "guinote", estado: "esperando", capacidad: 2 },
+        ],
+      })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] });
+
+    const sala = await internoService.obtenerSala(SALA_ID);
+
+    expect(sala.maquinas).toEqual([]);
   });
 
   it("404 si la sala no existe", async () => {
@@ -694,5 +719,87 @@ describe("internoService.iniciarSala", () => {
       status: 400,
     });
     expect(pool.query).not.toHaveBeenCalled();
+  });
+});
+
+describe("internoService.registrarPartida con abandonos (PBI-17)", () => {
+  const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+  const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+  const jugadores = [
+    { usuario_id: A, posicion: 0, equipo: 0 },
+    { usuario_id: B, posicion: 1, equipo: 1 },
+  ];
+
+  function prepararRegistro() {
+    cliente = {
+      query: jest.fn(async (sql) => {
+        if (sql.includes("FROM salas WHERE id"))
+          return { rows: [{ id: SALA_ID, juego: "guinote" }] };
+        if (sql.includes("FROM partidas WHERE sala_id")) return { rows: [] };
+        if (sql.includes("INSERT INTO partidas"))
+          return { rows: [{ id: "p1" }] };
+        return { rows: [] };
+      }),
+      release: jest.fn(),
+    };
+    pool.connect.mockResolvedValue(cliente);
+  }
+
+  function filasInsertadas() {
+    return cliente.query.mock.calls
+      .filter(([sql]) => sql.includes("INSERT INTO partida_jugadores"))
+      .map(([, params]) => params);
+  }
+
+  it("quien abandona pierde y no suma puntos aunque su equipo gane", async () => {
+    prepararRegistro();
+
+    await internoService.registrarPartida({
+      sala_id: SALA_ID,
+      jugadores,
+      resultado: {
+        equipo_ganador: 0,
+        puntos_por_equipo: [101, 54],
+        abandonaron: [A.toUpperCase()],
+      },
+    });
+
+    const [uno, dos] = filasInsertadas();
+    // [partida, usuario, equipo, posicion, puntos, gano]
+    expect(uno.slice(1)).toEqual([A, 0, 0, 0, false]);
+    expect(dos.slice(1)).toEqual([B, 1, 1, 54, false]);
+  });
+
+  it("acepta la causa abandono", async () => {
+    prepararRegistro();
+
+    await expect(
+      internoService.registrarPartida({
+        sala_id: SALA_ID,
+        jugadores,
+        resultado: {
+          equipo_ganador: 1,
+          causa: "abandono",
+          abandonaron: [A],
+        },
+      }),
+    ).resolves.toEqual({ id: "p1" });
+  });
+
+  it("400 si abandonaron no es una lista de ids de usuario", async () => {
+    await expect(
+      internoService.registrarPartida({
+        sala_id: SALA_ID,
+        jugadores,
+        resultado: { equipo_ganador: 0, abandonaron: ["pepe"] },
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      internoService.registrarPartida({
+        sala_id: SALA_ID,
+        jugadores,
+        resultado: { equipo_ganador: 0, abandonaron: A },
+      }),
+    ).rejects.toMatchObject({ status: 400 });
   });
 });

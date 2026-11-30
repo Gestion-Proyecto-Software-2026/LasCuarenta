@@ -20,6 +20,8 @@ signal error_recibido(mensaje: String)
 signal chat_recibido(mensaje: Dictionary)
 signal chat_reiniciado(mensajes: Array)
 signal denuncia_actualizada(denuncia: Dictionary)
+## Alguien abandonó la partida en curso (PBI-17): { posicion, nombre, sustituido }.
+signal jugador_abandono(datos: Dictionary)
 
 ## Datos de la sala a la que se quiere jugar, guardados por el lobby antes de
 ## cambiar a la pantalla de espera (ver lobby.gd).
@@ -116,6 +118,11 @@ func actualizar_sala() -> void:
 	enviar(MensajesRed.ACTUALIZAR_SALA)
 
 
+## Deja la partida en curso (PBI-17): se pierde. La pantalla vuelve al lobby después.
+func abandonar_partida() -> void:
+	enviar(MensajesRed.ABANDONAR_PARTIDA)
+
+
 ## Envía una jugada al servidor; `payload` es el resto de campos del mensaje
 ## sin "tipo" (ver docs/mapa/protocolo.md), tal y como viene en `jugadas_validas`.
 func enviar(tipo: String, payload: Dictionary = {}) -> void:
@@ -163,3 +170,5 @@ func _on_mensaje(peer_id: int, mensaje: Dictionary) -> void:
 		MensajesRed.DENUNCIA_CHAT:
 			denuncia = payload if payload.get("estado") == "pendiente" else {}
 			denuncia_actualizada.emit(payload)
+		MensajesRed.JUGADOR_ABANDONO:
+			jugador_abandono.emit(payload)

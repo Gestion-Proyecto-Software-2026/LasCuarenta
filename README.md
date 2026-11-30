@@ -41,6 +41,7 @@ La pila del producto tiene 9 PBI (talla y prioridad según la Práctica 1). Cada
 | PBI-12 — Unificación de los tres juegos bajo un mismo estilo visual | Alta | ✅ Guiñote, Tute y Mus, 1 contra 1 y por parejas, en la misma mesa (`game/client/ui/mesa/`) contra el servidor de partida |
 | PBI-21 — Sonidos | Baja | ✅ Suena una carta al repartir, al robar y al jugarla, y un aviso cuando te toca jugar. Se silencian desde *Ajustes* y el cliente lo recuerda al volver a abrirlo ([sección 5.4](#54-ajustes-del-cliente)). Sonidos libres (CC0), unos 105 KB, con la fuente de cada uno en los [créditos](#créditos) |
 | PBI-22 — Animaciones de la mesa | Baja | ✅ Las cartas vuelan del mazo a cada jugador al repartir y al robar (en el Tute por parejas, que no tiene mazo, del sitio donde estaría), y el siete de triunfo y la pinta se cruzan al cambiarlos. Cada animación dura menos de 1 s y se salta al pulsar; son solo visuales, así que no cambian el estado de la partida. Se desactivan desde *Ajustes* ([sección 5.4](#54-ajustes-del-cliente)) |
+| PBI-23 — Personalización visual | Baja | ✅ Seis reversos de carta a elegir en *Ajustes* (Clásico en verde, granate y azul, Cachirulo, y Liso en verde y granate; se cambia en caliente en la mesa y se recuerda) y un fondo común para los menús: el tapete con un cachirulo doblado en una esquina, la cinta del Pilar y una mano con los seis reversos. Créditos de las imágenes en `game/client/assets/CREDITOS.md` |
 | PBI-13 — Cliente descargable | Media | ✅ Ejecutable único de Windows y Linux, sin Godot ni servidor ni tests; dirección del servidor en `servidor.cfg`; se publica al subir un tag `v*` (sección 11) |
 
 **Todavía no se puede jugar una partida de principio a fin desde el cliente.** Los motores de Guiñote y Mus funcionan y están probados, pero faltan piezas que no pertenecen a ninguna PBI de juego:
@@ -394,8 +395,8 @@ Workflows de `.github/workflows/`:
 
 | Workflow | Cuándo se ejecuta | Qué hace |
 |---|---|---|
-| `Backend CI` (`backend-ci.yml`) | PR y push a `main` que tocan `backend/` | `npm ci`, `npm run lint`, `npm run format:check`, `npm test` con Node 20 |
-| `Godot CI` (`godot-ci.yml`) | PR y push a `main` que tocan `game/` | Todos los tests GUT en headless con Godot 4.7.2 |
+| `Backend CI` (`backend-ci.yml`, check `backend`) | Todas las PR (si no tocan `backend/` sale en verde sin ejecutar nada) y push a `main` que tocan `backend/` | `npm ci`, `npm run lint`, `npm run format:check`, `npm test` con Node 20 |
+| `Godot CI` (`godot-ci.yml`, check `godot`) | Todas las PR (si no tocan `game/` sale en verde sin ejecutar nada) y push a `main` que tocan `game/` | Todos los tests GUT en headless con Godot 4.7.2 |
 | `Build and release client` (`godot-release.yml`) | Al subir un tag `v*`; en las PR que tocan el cliente o la exportación; y a mano (*Actions → Run workflow*) | Exporta el cliente para Windows y Linux y comprueba que no lleva tests, GUT ni servidor. Con un tag, además publica una GitHub Release; en una PR o a mano, los ejecutables quedan como artefacto de la ejecución |
 
 **Publicar una versión del cliente.** Las versiones no tienen rama propia: salen de un tag sobre `main`.

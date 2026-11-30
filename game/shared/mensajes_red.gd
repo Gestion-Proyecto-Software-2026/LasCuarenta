@@ -33,6 +33,9 @@ const ACTUALIZAR_SALA := "actualizar_sala"
 const DENUNCIAR_CHAT := "denunciar_chat"
 const ADMITIR_DENUNCIA := "admitir_denuncia"
 const NO_ADMITIR_DENUNCIA := "no_admitir_denuncia"
+## Quien la manda deja la partida en curso (PBI-17): pierde, y si quedan más de
+## dos jugadores su asiento lo juega una máquina.
+const ABANDONAR_PARTIDA := "abandonar_partida"
 
 # Servidor → cliente
 ## Quién está sentado en la sala de espera y quién es el creador (PBI-09).
@@ -45,6 +48,8 @@ const CHAT_MENSAJE := "chat_mensaje"
 const CHAT_HISTORIAL := "chat_historial"
 ## Una denuncia empieza (pendiente) o se resuelve (admitida, no_admitida, caducada).
 const DENUNCIA_CHAT := "denuncia_chat"
+## Alguien ha abandonado la partida en curso (PBI-17): { posicion, nombre, sustituido }.
+const JUGADOR_ABANDONO := "jugador_abandono"
 const ERROR := "error"
 
 ## Los que van por el canal de ENet del chat (ver CanalRed.CANAL_CHAT). Las

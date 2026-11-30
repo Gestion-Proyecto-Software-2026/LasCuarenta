@@ -114,6 +114,8 @@ var _texto_marcador: Label
 var _aviso_error: Label
 
 var _textura_dorso: Texture2D
+## "TRIUNFO: OROS", arriba a la derecha, en el Guiñote y el Tute.
+var etiqueta_triunfo: Label
 var _tween_turno: Tween
 var _marcador := ""
 var _info_partida := ""
@@ -381,7 +383,7 @@ func configurar_mesa(p_juego: String, p_nombres: Array, p_mi_asiento: int, id_pi
 	num_jugadores = p_nombres.size()
 	mi_asiento = p_mi_asiento
 	restantes.clear()
-	_textura_dorso = load(RUTA_CARTAS % CartaMesa.ID_DORSO)
+	_textura_dorso = Reversos.textura(ajustes.reverso)
 	animaciones.activadas = ajustes.animaciones
 	if not ajustes.cambiado.is_connected(_on_ajuste_cambiado):
 		ajustes.cambiado.connect(_on_ajuste_cambiado)
@@ -399,6 +401,7 @@ func configurar_mesa(p_juego: String, p_nombres: Array, p_mi_asiento: int, id_pi
 		_info_partida = "Tú: %s\nTriunfo: %s · pinta: %s, la tiene %s" % [
 			yo, _palo_de(id_pinta), _nombre_carta(id_pinta), _nombre_o_abreviatura(dador)]
 	_depurar("Mesa lista. " + _info_partida.replace("\n", " · "))
+	_actualizar_triunfo()
 	_recolocar_mesa()
 
 
@@ -407,6 +410,24 @@ func configurar_mesa(p_juego: String, p_nombres: Array, p_mi_asiento: int, id_pi
 func _on_ajuste_cambiado(clave: String, valor: Variant) -> void:
 	if clave == "animaciones":
 		animaciones.activadas = valor
+	elif clave == "reverso":
+		_cambiar_reverso(valor)
+
+
+## El jugador elige otro reverso con la partida en marcha (PBI-23): cambian los
+## que ya hay en la mesa (el mazo, las cartas de los rivales y las que vuelan) y
+## las que lleguen después.
+func _cambiar_reverso(id: String) -> void:
+	var anterior := _textura_dorso
+	_textura_dorso = Reversos.textura(id)
+	var sprites: Array[Node] = []
+	if _pila != null:
+		sprites.append_array(_pila.get_children())
+	for grupo: Node in dorsos.values():
+		sprites.append_array(grupo.get_children())
+	for sprite in sprites:
+		if sprite is Sprite2D and sprite.texture == anterior:
+			sprite.texture = _textura_dorso
 
 
 ## Oscurece las cartas que no puedes echar. Lista vacía = no es tu turno.
@@ -467,6 +488,7 @@ func mostrar_resultado(texto: String) -> void:
 func actualizar_vista(vista: Dictionary, jugadas: Array) -> void:
 	_vista = vista
 	_palo_triunfo = vista.get("palo_triunfo", _palo_triunfo)
+	_actualizar_triunfo()
 	# Lo que llega con esta vista (reparto, robo) sale junto del mazo, por turnos.
 	animaciones.empezar_tanda()
 	_sincronizar_mano(vista.get("mi_mano", []))
@@ -971,6 +993,9 @@ func _colocar_pinta() -> void:
 	if cartas_en_mazo.is_empty():
 		return
 	var pinta = cartas_en_mazo[0]
+	# En el Tute por parejas la pinta suelta de la esquina se sustituye por el
+	# letrero "TRIUNFO: ..." (la carta sigue en la mano de quien repartió).
+	pinta.visible = _con_mazo
 	pinta.rot_base = 0.0
 	pinta.pos_base = global_position + _pos_pinta() - nodo_mazo.global_position
 	pinta.position = pinta.pos_base
@@ -1009,6 +1034,24 @@ func _jugar_solo(ids: Array) -> void:
 		if ids.has(carta.id):
 			_jugar_carta_en_mesa(carta)
 			return
+
+
+## Pone y coloca el letrero del triunfo, arriba a la derecha (debajo del botón
+## de abandonar). En el Mus no hay triunfo.
+func _actualizar_triunfo() -> void:
+	if _juego == "mus" or _palo_triunfo == "" or _palo_triunfo == "?":
+		if etiqueta_triunfo != null:
+			etiqueta_triunfo.hide()
+		return
+	if etiqueta_triunfo == null:
+		etiqueta_triunfo = _crear_texto(24)
+		etiqueta_triunfo.name = "EtiquetaTriunfo"
+		etiqueta_triunfo.z_index = 120
+		etiqueta_triunfo.label_settings.font_color = Color(1.0, 0.84, 0.35)
+		add_child(etiqueta_triunfo)
+	etiqueta_triunfo.text = "TRIUNFO: %s" % _palo_triunfo.to_upper()
+	etiqueta_triunfo.show()
+	etiqueta_triunfo.position = Vector2(_tam().x - etiqueta_triunfo.get_minimum_size().x - 18.0, 50.0)
 
 
 func _crear_texto(tam_fuente: int) -> Label:
@@ -1089,9 +1132,11 @@ func _abreviatura(asiento: int) -> String:
 ## La etiqueta del asiento: "J3", o "J3 · Lorenzo" si se sabe su nombre.
 func _etiqueta_de(asiento: int) -> String:
 	var nombre := _nombre(asiento)
-	if nombre == "":
-		return _abreviatura(asiento)
-	return "%s · %s" % [_abreviatura(asiento), nombre]
+	var texto := _abreviatura(asiento) if nombre == "" else "%s · %s" % [_abreviatura(asiento), nombre]
+	# Tu propio asiento, para no tener que buscarte en la mesa.
+	if asiento == mi_asiento:
+		texto += " (TÚ)"
+	return texto
 
 
 func _nombre(asiento: int) -> String:

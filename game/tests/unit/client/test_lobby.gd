@@ -16,7 +16,7 @@ func before_each() -> void:
 	lobby = LOBBY.instantiate()
 	lobby.api = api
 	add_child_autofree(lobby)
-	await wait_frames(2)
+	await wait_process_frames(2)
 
 
 func _lista() -> VBoxContainer:
@@ -44,7 +44,7 @@ func test_pinta_una_fila_por_sala() -> void:
 	api.respuesta_listar = {"ok": true, "codigo": 200, "datos": [SALA_A, SALA_B]}
 
 	_boton("BotonActualizar").pressed.emit()
-	await wait_frames(2)
+	await wait_process_frames(2)
 
 	assert_eq(_lista().get_child_count(), 2)
 
@@ -53,7 +53,7 @@ func test_muestra_el_estado_vacio_cuando_no_hay_salas() -> void:
 	api.respuesta_listar = {"ok": true, "codigo": 200, "datos": []}
 
 	_boton("BotonActualizar").pressed.emit()
-	await wait_frames(2)
+	await wait_process_frames(2)
 
 	assert_true(_etiqueta("EtiquetaVacia").visible)
 	assert_eq(_lista().get_child_count(), 0)
@@ -63,7 +63,7 @@ func test_oculta_el_estado_vacio_cuando_hay_salas() -> void:
 	api.respuesta_listar = {"ok": true, "codigo": 200, "datos": [SALA_A]}
 
 	_boton("BotonActualizar").pressed.emit()
-	await wait_frames(2)
+	await wait_process_frames(2)
 
 	assert_false(_etiqueta("EtiquetaVacia").visible)
 
@@ -72,13 +72,13 @@ func test_oculta_el_estado_vacio_cuando_hay_salas() -> void:
 ## defecto: guinote, 4 jugadores, sin nombre ni contraseña).
 func _confirmar_dialogo_crear_sala() -> void:
 	_boton("BotonCrear").pressed.emit()
-	await wait_frames(1)
+	await wait_process_frames(1)
 	lobby.find_child("BotonConfirmarCrear", true, false).pressed.emit()
 
 
 func test_crear_sala_llama_a_crear_y_refresca_la_lista() -> void:
 	await _confirmar_dialogo_crear_sala()
-	await wait_frames(3)
+	await wait_process_frames(3)
 
 	assert_eq(api.llamadas[1], ["crear_sala", "guinote", 4, "", ""])
 	assert_eq(api.veces_llamado("listar_salas"), 2, "tras crear se vuelve a pedir la lista")
@@ -86,9 +86,9 @@ func test_crear_sala_llama_a_crear_y_refresca_la_lista() -> void:
 
 func test_cancelar_el_dialogo_de_crear_sala_no_llama_a_la_api() -> void:
 	_boton("BotonCrear").pressed.emit()
-	await wait_frames(1)
+	await wait_process_frames(1)
 	lobby.find_child("BotonCancelar", true, false).pressed.emit()
-	await wait_frames(1)
+	await wait_process_frames(1)
 
 	assert_eq(api.veces_llamado("crear_sala"), 0)
 
@@ -96,11 +96,11 @@ func test_cancelar_el_dialogo_de_crear_sala_no_llama_a_la_api() -> void:
 func test_unirse_envia_el_id_de_la_sala_de_esa_fila() -> void:
 	api.respuesta_listar = {"ok": true, "codigo": 200, "datos": [SALA_A, SALA_B]}
 	_boton("BotonActualizar").pressed.emit()
-	await wait_frames(2)
+	await wait_process_frames(2)
 
 	var fila_b = _lista().get_child(1)
 	fila_b.find_child("BotonUnirse", true, false).pressed.emit()
-	await wait_frames(3)
+	await wait_process_frames(3)
 
 	assert_true(api.llamadas.has(["unirse_sala", SALA_B.id, ""]))
 
@@ -109,10 +109,10 @@ func test_muestra_el_error_del_backend_si_no_se_puede_unir() -> void:
 	api.respuesta_listar = {"ok": true, "codigo": 200, "datos": [SALA_A]}
 	api.respuesta_unirse = {"ok": false, "codigo": 409, "datos": {"error": "la sala está llena"}}
 	_boton("BotonActualizar").pressed.emit()
-	await wait_frames(2)
+	await wait_process_frames(2)
 
 	_lista().get_child(0).find_child("BotonUnirse", true, false).pressed.emit()
-	await wait_frames(3)
+	await wait_process_frames(3)
 
 	assert_true(_etiqueta("EtiquetaError").visible)
 	assert_eq(_etiqueta("EtiquetaError").text, "la sala está llena")
@@ -121,7 +121,7 @@ func test_muestra_el_error_del_backend_si_no_se_puede_unir() -> void:
 func test_los_botones_se_bloquean_mientras_hay_una_peticion() -> void:
 	await _confirmar_dialogo_crear_sala()
 	assert_true(_boton("BotonCrear").disabled, "el botón crear debe bloquearse durante la petición")
-	await wait_frames(3)
+	await wait_process_frames(3)
 	assert_false(_boton("BotonCrear").disabled)
 
 
