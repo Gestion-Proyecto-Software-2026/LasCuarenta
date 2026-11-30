@@ -611,3 +611,17 @@ func test_al_terminar_la_partida_el_boton_abandonar_se_esconde() -> void:
 
 	assert_false(partida.find_child("BotonAbandonar", true, false).visible)
 
+
+# --- Reverso de las cartas (PBI-23) ---
+
+func test_al_elegir_otro_reverso_cambian_las_cartas_boca_abajo_de_la_mesa() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+	var antes: Texture2D = _tapete()._textura_dorso
+
+	_tapete()._cambiar_reverso("cachirulo")
+
+	assert_ne(_tapete()._textura_dorso, antes, "la mesa usa el reverso nuevo")
+	assert_eq(_tapete()._textura_dorso, Reversos.textura("cachirulo"))
+	for grupo: Node in _tapete().dorsos.values():
+		for sprite in grupo.get_children():
+			assert_eq((sprite as Sprite2D).texture, Reversos.textura("cachirulo"), "también las que ya estaban puestas")

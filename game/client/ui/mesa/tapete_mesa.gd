@@ -381,7 +381,7 @@ func configurar_mesa(p_juego: String, p_nombres: Array, p_mi_asiento: int, id_pi
 	num_jugadores = p_nombres.size()
 	mi_asiento = p_mi_asiento
 	restantes.clear()
-	_textura_dorso = load(RUTA_CARTAS % CartaMesa.ID_DORSO)
+	_textura_dorso = Reversos.textura(ajustes.reverso)
 	animaciones.activadas = ajustes.animaciones
 	if not ajustes.cambiado.is_connected(_on_ajuste_cambiado):
 		ajustes.cambiado.connect(_on_ajuste_cambiado)
@@ -407,6 +407,24 @@ func configurar_mesa(p_juego: String, p_nombres: Array, p_mi_asiento: int, id_pi
 func _on_ajuste_cambiado(clave: String, valor: Variant) -> void:
 	if clave == "animaciones":
 		animaciones.activadas = valor
+	elif clave == "reverso":
+		_cambiar_reverso(valor)
+
+
+## El jugador elige otro reverso con la partida en marcha (PBI-23): cambian los
+## que ya hay en la mesa (el mazo, las cartas de los rivales y las que vuelan) y
+## las que lleguen después.
+func _cambiar_reverso(id: String) -> void:
+	var anterior := _textura_dorso
+	_textura_dorso = Reversos.textura(id)
+	var sprites: Array[Node] = []
+	if _pila != null:
+		sprites.append_array(_pila.get_children())
+	for grupo: Node in dorsos.values():
+		sprites.append_array(grupo.get_children())
+	for sprite in sprites:
+		if sprite is Sprite2D and sprite.texture == anterior:
+			sprite.texture = _textura_dorso
 
 
 ## Oscurece las cartas que no puedes echar. Lista vacía = no es tu turno.

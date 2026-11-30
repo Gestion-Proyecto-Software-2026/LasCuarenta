@@ -1,5 +1,6 @@
 [gd_scene format=3]
 
+[ext_resource type="PackedScene" path="res://client/ui/fondo/fondo_menu.tscn" id="99_fondo"]
 [ext_resource type="Script" path="res://client/ui/ranking/ranking.gd" id="1_ranking"]
 [ext_resource type="StyleBox" path="res://client/ui/theme/panel_cartulina.tres" id="4_panel"]
 [ext_resource type="StyleBox" path="res://client/ui/theme/boton_dorado_normal.tres" id="5_boton_n"]
@@ -18,14 +19,8 @@ grow_horizontal = 2
 grow_vertical = 2
 script = ExtResource("1_ranking")
 
-[node name="Fondo" type="ColorRect" parent="."]
+[node name="Fondo" parent="." instance=ExtResource("99_fondo")]
 layout_mode = 1
-anchors_preset = 15
-anchor_right = 1.0
-anchor_bottom = 1.0
-grow_horizontal = 2
-grow_vertical = 2
-color = Color(0.055, 0.231, 0.165, 1)
 
 [node name="Centro" type="CenterContainer" parent="."]
 layout_mode = 1

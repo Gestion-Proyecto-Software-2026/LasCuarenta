@@ -116,3 +116,43 @@ func test_unas_animaciones_de_otro_tipo_dan_el_valor_por_defecto() -> void:
 	archivo.set_value(AjustesScript.SECCION, "animaciones", 0)
 	archivo.save(RUTA)
 	assert_true(_abrir().animaciones)
+
+
+# --- Reverso de las cartas (PBI-23) ---
+
+func test_sin_fichero_el_reverso_es_el_clasico() -> void:
+	assert_eq(_abrir().reverso, "clasico")
+
+
+func test_cambiar_el_reverso_lo_guarda_y_lo_lee_otra_instancia() -> void:
+	var ajustes := _abrir()
+	ajustes.poner_reverso("cachirulo")
+
+	assert_eq(_abrir().reverso, "cachirulo", "se recuerda al volver a abrir")
+
+
+func test_cambiar_el_reverso_avisa_a_quien_escucha() -> void:
+	var ajustes := _abrir()
+	var avisos := []
+	ajustes.cambiado.connect(func(clave: String, valor: Variant) -> void: avisos.append([clave, valor]))
+
+	ajustes.poner_reverso("aragon")
+	ajustes.poner_reverso("aragon")
+
+	assert_eq(avisos, [["reverso", "aragon"]], "avisa una vez, no si no cambia")
+
+
+func test_un_reverso_que_no_existe_se_ignora() -> void:
+	var ajustes := _abrir()
+	ajustes.poner_reverso("inventado")
+
+	assert_eq(ajustes.reverso, "clasico")
+	assert_false(FileAccess.file_exists(RUTA), "no guarda nada")
+
+
+func test_un_reverso_raro_en_el_fichero_vuelve_al_de_por_defecto() -> void:
+	var archivo := ConfigFile.new()
+	archivo.set_value("cliente", "reverso", "no_existe")
+	archivo.save(RUTA)
+
+	assert_eq(_abrir().reverso, "clasico")

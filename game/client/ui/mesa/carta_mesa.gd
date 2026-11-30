@@ -57,6 +57,11 @@ func _process(_delta: float) -> void:
 
 
 func inicializar(nueva_id: String) -> void:
+	if nueva_id == ID_DORSO:
+		# Boca abajo, con el reverso que haya elegido el jugador (PBI-23).
+		id = nueva_id
+		texture = Reversos.textura(Ajustes.reverso)
+		return
 	var ruta := RUTA_TEXTURAS % nueva_id
 	if not ResourceLoader.exists(ruta):
 		push_error("No se ha encontrado la imagen de la carta: " + ruta)

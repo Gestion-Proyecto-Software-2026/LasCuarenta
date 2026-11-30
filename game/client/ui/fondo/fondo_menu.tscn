@@ -1,0 +1,56 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://client/ui/fondo/fondo_menu.gd" id="1_script"]
+[ext_resource type="Texture2D" path="res://client/assets/mesa/tapete.png" id="2_tapete"]
+[ext_resource type="Texture2D" path="res://client/assets/menu/cachirulo_esquina.png" id="3_cachirulo"]
+[ext_resource type="Texture2D" path="res://client/assets/menu/cinta_pilar.png" id="4_cinta"]
+
+[node name="FondoMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("1_script")
+
+[node name="Tapete" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("2_tapete")
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Cachirulo" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = -100.0
+offset_top = -250.0
+offset_right = 230.0
+offset_bottom = 80.0
+grow_vertical = 0
+mouse_filter = 2
+texture = ExtResource("3_cachirulo")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Cinta" type="TextureRect" parent="."]
+layout_mode = 1
+anchors_preset = 11
+anchor_left = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -72.0
+grow_horizontal = 0
+grow_vertical = 2
+mouse_filter = 2
+texture = ExtResource("4_cinta")
+stretch_mode = 1
