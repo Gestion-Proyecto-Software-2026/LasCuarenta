@@ -394,8 +394,8 @@ Workflows de `.github/workflows/`:
 
 | Workflow | Cuándo se ejecuta | Qué hace |
 |---|---|---|
-| `Backend CI` (`backend-ci.yml`) | PR y push a `main` que tocan `backend/` | `npm ci`, `npm run lint`, `npm run format:check`, `npm test` con Node 20 |
-| `Godot CI` (`godot-ci.yml`) | PR y push a `main` que tocan `game/` | Todos los tests GUT en headless con Godot 4.7.2 |
+| `Backend CI` (`backend-ci.yml`, check `backend`) | Todas las PR (si no tocan `backend/` sale en verde sin ejecutar nada) y push a `main` que tocan `backend/` | `npm ci`, `npm run lint`, `npm run format:check`, `npm test` con Node 20 |
+| `Godot CI` (`godot-ci.yml`, check `godot`) | Todas las PR (si no tocan `game/` sale en verde sin ejecutar nada) y push a `main` que tocan `game/` | Todos los tests GUT en headless con Godot 4.7.2 |
 | `Build and release client` (`godot-release.yml`) | Al subir un tag `v*` | Exporta el cliente para Windows y Linux y publica una GitHub Release con los ejecutables |
 
 **Publicar una versión del cliente.** Las versiones no tienen rama propia: salen de un tag sobre `main`.
