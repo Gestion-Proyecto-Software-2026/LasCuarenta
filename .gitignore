@@ -16,3 +16,6 @@ export_credentials.cfg
 .DS_Store
 Thumbs.db
 .vscode/
+
+# Salida local de graphify (contiene rutas del equipo de cada uno)
+graphify-out/
