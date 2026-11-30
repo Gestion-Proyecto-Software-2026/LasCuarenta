@@ -632,3 +632,17 @@ describe("historialService.cambiarPrivacidad", () => {
     expect(pool.query).not.toHaveBeenCalled();
   });
 });
+
+describe("historialService.listarHistorial con máquinas (PBI-20)", () => {
+  it("el marcador del rival sale del resultado y el número de jugadores, de la sala", async () => {
+    prepararConsultas(usuario(YO), []);
+
+    await historialService.listarHistorial("me", YO, {});
+
+    const [sql] = pool.query.mock.calls[1];
+    // Con una máquina, el equipo rival no tiene filas: el marcador no puede salir de ellas.
+    expect(sql).toMatch(/puntos_por_equipo/);
+    expect(sql).toMatch(/s\.capacidad/);
+    expect(sql).toMatch(/LEFT JOIN salas s/);
+  });
+});
