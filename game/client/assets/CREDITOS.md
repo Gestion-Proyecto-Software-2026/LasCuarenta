@@ -13,7 +13,7 @@ cartas del juego). No llevan texto ni logotipos de terceros.
 | `cartas/reversos/liso.png` | Verde liso con adornos dorados en las esquinas | Generado con IA; recortado |
 | `cartas/reversos/liso_rojo.png` | El mismo, en granate | Recoloreado con código a partir del verde |
 
-**Herramienta usada:** (pendiente de anotar: nombre de la herramienta y fecha de generación).
+**Herramienta usada:** Google Gemini, modelo de imagen Nano Banana, en noviembre de 2026 (durante el sprint 4).
 
 El fondo de los menús es el tapete de la mesa (`mesa/tapete.png`) con los reversos
 colocados en abanico.
