@@ -136,10 +136,10 @@ func test_cambiar_el_reverso_avisa_a_quien_escucha() -> void:
 	var avisos := []
 	ajustes.cambiado.connect(func(clave: String, valor: Variant) -> void: avisos.append([clave, valor]))
 
-	ajustes.poner_reverso("aragon")
-	ajustes.poner_reverso("aragon")
+	ajustes.poner_reverso("clasico_azul")
+	ajustes.poner_reverso("clasico_azul")
 
-	assert_eq(avisos, [["reverso", "aragon"]], "avisa una vez, no si no cambia")
+	assert_eq(avisos, [["reverso", "clasico_azul"]], "avisa una vez, no si no cambia")
 
 
 func test_un_reverso_que_no_existe_se_ignora() -> void:

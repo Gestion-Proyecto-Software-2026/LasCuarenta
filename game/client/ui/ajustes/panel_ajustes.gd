@@ -81,8 +81,8 @@ func _construir() -> void:
 		boton.expand_icon = true
 		boton.vertical_icon_alignment = VERTICAL_ALIGNMENT_TOP
 		boton.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		boton.custom_minimum_size = Vector2(66, 112)
-		boton.add_theme_font_size_override("font_size", 11)
+		boton.custom_minimum_size = Vector2(60, 104)
+		boton.add_theme_font_size_override("font_size", 10)
 		boton.tooltip_text = "Reverso %s" % Reversos.NOMBRES[id]
 		boton.pressed.connect(_on_reverso_elegido.bind(id))
 		fila.add_child(boton)

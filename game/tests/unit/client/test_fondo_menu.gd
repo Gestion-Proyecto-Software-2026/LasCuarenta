@@ -16,7 +16,9 @@ func test_el_abanico_lleva_todos_los_reversos() -> void:
 	await wait_frames(1)
 
 	var abanico: Control = fondo.get_node("Abanico")
-	assert_eq(abanico.get_child_count(), Reversos.IDS.size())
+	var cartas := abanico.get_children().filter(func(n: Node) -> bool: return n.name.begins_with("Reverso_"))
+	assert_eq(cartas.size(), Reversos.IDS.size(), "una carta por reverso")
+	assert_eq(Reversos.IDS.size(), 6, "una mano de seis reversos")
 	for id: String in Reversos.IDS:
 		assert_not_null(abanico.get_node_or_null("Reverso_%s" % id), id)
 

@@ -4,8 +4,9 @@ extends RefCounted
 ## Las imágenes están en client/assets/cartas/reversos/ y sus créditos en
 ## client/assets/CREDITOS.md.
 
-const IDS: Array[String] = ["clasico", "cachirulo", "liso", "aragon"]
-const NOMBRES := {"clasico": "Clásico", "cachirulo": "Cachirulo", "liso": "Liso", "aragon": "Aragón"}
+const IDS: Array[String] = ["clasico", "clasico_rojo", "clasico_azul", "cachirulo", "liso", "liso_rojo"]
+const NOMBRES := {"clasico": "Clásico", "clasico_rojo": "Granate", "clasico_azul": "Azul",
+	"cachirulo": "Cachirulo", "liso": "Liso", "liso_rojo": "Liso granate"}
 const POR_DEFECTO := "clasico"
 const RUTA := "res://client/assets/cartas/reversos/%s.png"
 
