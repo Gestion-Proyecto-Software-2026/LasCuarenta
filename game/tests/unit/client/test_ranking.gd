@@ -3,8 +3,11 @@ extends GutTest
 const RANKING := preload("res://client/ui/ranking/ranking.tscn")
 const ClienteApiFalso := preload("res://tests/unit/client/cliente_api_falso.gd")
 
-const ANA := {"usuario_id": "u-ana", "nombre_visible": "Ana", "puntos_totales": 320, "partidas_jugadas": 3, "partidas_ganadas": 2, "posicion": 1}
-const BEA := {"usuario_id": "u-bea", "nombre_visible": "Bea", "puntos_totales": 150, "partidas_jugadas": 3, "partidas_ganadas": 1, "posicion": 2}
+const ANA := {"usuario_id": "u-ana", "nombre_visible": "Ana", "puntos_totales": 2, "partidas_jugadas": 3,
+	"partidas_ganadas": 2, "partidas_perdidas": 1, "partidas_abandonadas": 0, "posicion": 1}
+## Puntos negativos: ganó una y abandonó dos.
+const BEA := {"usuario_id": "u-bea", "nombre_visible": "Bea", "puntos_totales": -1, "partidas_jugadas": 3,
+	"partidas_ganadas": 1, "partidas_perdidas": 0, "partidas_abandonadas": 2, "posicion": 2}
 
 var api
 var pantalla
@@ -29,14 +32,24 @@ func _textos_fila(i: int) -> Array:
 	return _lista().get_child(i).get_children().map(func(e): return e.text)
 
 
-func test_carga_el_ranking_de_guinote_al_entrar() -> void:
-	assert_eq(api.llamadas[0], ["obtener_ranking", "guinote"])
+func test_carga_el_ranking_global_al_entrar() -> void:
+	assert_eq(api.llamadas[0], ["obtener_ranking", ""], "global: sin filtro de juego")
+	var selector: OptionButton = pantalla.find_child("SelectorJuego", true, false)
+	assert_eq(selector.get_item_text(selector.selected), "Global")
 
 
 func test_pinta_las_filas_en_el_orden_del_backend() -> void:
 	assert_eq(_lista().get_child_count(), 2)
-	assert_eq(_textos_fila(0), ["1", "Ana", "3", "2", "320"])
-	assert_eq(_textos_fila(1), ["2", "Bea", "3", "1", "150"])
+	# #, jugador, partidas, ganadas, abandonos y puntos.
+	assert_eq(_textos_fila(0), ["1", "Ana", "3", "2", "0", "2"])
+	assert_eq(_textos_fila(1), ["2", "Bea", "3", "1", "2", "-1"])
+
+
+func test_la_cabecera_tiene_una_columna_por_dato() -> void:
+	var cabecera: Node = pantalla.find_child("Cabecera", true, false)
+	assert_eq(cabecera.get_children().map(func(e): return e.text),
+		["#", "Jugador", "Partidas", "Ganadas", "Abandonos", "Puntos"])
+	assert_eq(cabecera.get_child_count(), pantalla.ANCHOS_COLUMNA.size())
 
 
 func test_resalta_la_fila_del_usuario_conectado() -> void:
@@ -46,24 +59,22 @@ func test_resalta_la_fila_del_usuario_conectado() -> void:
 	assert_eq(color_bea, pantalla.COLOR_PROPIO)
 
 
+func test_hay_un_ranking_global_y_uno_por_juego() -> void:
+	var selector: OptionButton = pantalla.find_child("SelectorJuego", true, false)
+	var textos := []
+	for i in selector.item_count:
+		textos.append(selector.get_item_text(i))
+	assert_eq(textos, ["Global", "Guiñote", "Mus", "Tute"])
+
+
 func test_cambiar_de_juego_filtra_el_ranking() -> void:
 	var selector: OptionButton = pantalla.find_child("SelectorJuego", true, false)
-
-	selector.select(1)
-	selector.item_selected.emit(1)
-	await wait_process_frames(3)
-
-	assert_eq(api.llamadas[-1], ["obtener_ranking", "mus"])
-
-
-func test_todos_los_juegos_no_manda_filtro() -> void:
-	var selector: OptionButton = pantalla.find_child("SelectorJuego", true, false)
-
-	selector.select(2)
-	selector.item_selected.emit(2)
-	await wait_process_frames(3)
-
-	assert_eq(api.llamadas[-1], ["obtener_ranking", ""])
+	for i in [1, 2, 3, 0]:
+		selector.select(i)
+		selector.item_selected.emit(i)
+		await wait_process_frames(3)
+	var pedidos: Array = api.llamadas.slice(1).map(func(l): return l[1])
+	assert_eq(pedidos, ["guinote", "mus", "tute", ""])
 
 
 func test_muestra_estado_vacio_sin_partidas() -> void:

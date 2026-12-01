@@ -130,8 +130,9 @@ func quitar_maquina(sala_id: String, posicion: int) -> Dictionary:
 	return await _pedir(HTTPClient.METHOD_DELETE, "/salas/%s/maquinas/%d" % [sala_id.uri_encode(), posicion])
 
 
-## Clasificación pública (PBI-07). [param juego] vacío agrega todos los juegos.
-func obtener_ranking(juego: String = "guinote") -> Dictionary:
+## Clasificación pública (PBI-07). [param juego] vacío es el ranking global
+## (los tres juegos); si no, el de ese juego.
+func obtener_ranking(juego: String = "") -> Dictionary:
 	var ruta := "/ranking"
 	if not juego.is_empty():
 		ruta += "?juego=" + juego.uri_encode()
