@@ -707,3 +707,84 @@ func test_en_el_mus_no_hay_letrero_de_triunfo() -> void:
 	var triunfo: Label = _tapete().etiqueta_triunfo
 	assert_true(triunfo == null or not triunfo.visible, "el Mus no tiene triunfo")
 
+
+
+# --- Última baza (PBI-19) ---
+
+const ULTIMA_BAZA_2 := {
+	"ganador": 1,
+	"cartas": [{"jugador_id": 0, "carta_id": "copas_4"}, {"jugador_id": 1, "carta_id": "copas_1"}],
+}
+
+
+func test_al_empezar_la_partida_el_boton_de_ultima_baza_esta_desactivado() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+	var boton: Button = partida.find_child("BotonUltimaBaza", true, false)
+	assert_not_null(boton)
+	assert_true(boton.visible)
+	assert_eq(boton.text, "Última baza")
+	assert_true(boton.disabled, "aún no hay baza anterior")
+	partida.abrir_ultima_baza()
+	assert_null(partida.panel_ultima_baza, "no se abre nada")
+
+
+func test_tras_la_primera_baza_se_activa_y_la_ensena() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+	red.estado_actualizado.emit(_con(GUINOTE, {"turno": 1, "ultima_baza": ULTIMA_BAZA_2, "bazas_jugadas": 1}))
+	await wait_frames(2)
+
+	assert_false(partida.boton_ultima_baza.disabled)
+	partida.boton_ultima_baza.pressed.emit()
+	assert_not_null(partida.panel_ultima_baza)
+	assert_true(partida.panel_ultima_baza.visible)
+	assert_eq(partida.panel_ultima_baza.title, "Última baza")
+	assert_eq((partida.panel_ultima_baza.find_child("Ganador", true, false) as Label).text, "La ganó J2")
+	assert_false(red.llamadas.has(["desconectar"]), "la partida sigue")
+	partida.panel_ultima_baza.hide()
+
+
+func test_el_boton_no_tapa_la_mano_ni_abandonar() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+	var boton: Button = partida.boton_ultima_baza
+	var ventana := partida.get_viewport_rect().size
+	assert_gt(boton.position.x, ventana.x / 2.0, "a la derecha")
+	assert_gt(boton.position.y, ventana.y / 2.0, "abajo")
+	assert_lt(boton.position.x + boton.size.x, ventana.x)
+	assert_lt(boton.position.y + boton.size.y, ventana.y)
+
+
+func test_en_el_tute_por_parejas_ensena_las_cuatro_cartas() -> void:
+	var tute := _con(GUINOTE, {"cartas_por_jugador": [10, 10, 10, 10], "cartas_en_mazo": 0, "fase": "arrastre"})
+	await _abrir("tute", JUGADORES_4, tute)
+	assert_true(partida.boton_ultima_baza.disabled)
+	var baza := {"ganador": 3, "cartas": [
+		{"jugador_id": 0, "carta_id": "oros_4"}, {"jugador_id": 1, "carta_id": "oros_5"},
+		{"jugador_id": 2, "carta_id": "oros_6"}, {"jugador_id": 3, "carta_id": "oros_1"}]}
+	red.estado_actualizado.emit(_con(tute, {"turno": 3, "ultima_baza": baza, "bazas_jugadas": 1,
+		"cartas_por_jugador": [9, 9, 9, 9]}))
+	await wait_frames(2)
+
+	partida.abrir_ultima_baza()
+	var fila: HBoxContainer = partida.panel_ultima_baza.find_child("Cartas", true, false)
+	assert_eq(fila.get_child_count(), 4)
+	assert_string_contains((partida.panel_ultima_baza.find_child("Ganador", true, false) as Label).text, "J4 · Pablo")
+	partida.panel_ultima_baza.hide()
+
+
+func test_en_el_mus_es_la_ultima_mano() -> void:
+	await _abrir("mus", JUGADORES_4, MUS)
+	assert_eq(partida.boton_ultima_baza.text, "Última mano")
+	assert_true(partida.boton_ultima_baza.disabled)
+	var ultima := {"mano": 1, "manos": [
+		["oros_12", "copas_12", "bastos_1", "espadas_4"], ["oros_3", "copas_5", "bastos_6", "espadas_7"],
+		["oros_10", "copas_11", "bastos_2", "espadas_5"], ["oros_7", "copas_6", "bastos_4", "espadas_1"]],
+		"lances": [], "cobros": [], "juego_para": -1}
+	red.estado_actualizado.emit(_con(MUS, {"mano": 2, "ultima_mano": ultima,
+		"ultima_jugada": {"numero": 5, "jugador_id": 3, "tipo": "pasar"}}))
+	await wait_frames(2)
+
+	assert_false(partida.boton_ultima_baza.disabled)
+	partida.abrir_ultima_baza()
+	assert_true(partida.panel_ultima_baza.visible)
+	assert_not_null(partida.panel_ultima_baza.find_child("Mano_3", true, false))
+	partida.panel_ultima_baza.hide()
