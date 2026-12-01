@@ -26,26 +26,50 @@ function validarLimite(limite) {
   return n;
 }
 
-// GET /api/ranking?juego=guinote — PBI-07. No hay tabla propia: se agrega
-// partida_jugadores (ver docs/analisis_funcional_app.md §4). Orden: puntos
-// acumulados, y a igualdad, más partidas ganadas y luego nombre. `posicion`
-// usa RANK() sobre los puntos, así que dos jugadores empatados a puntos
-// comparten puesto (1, 2, 2, 4...).
+// Puntos de una partida para el ranking, por jugador: +1 si gana, 0 si pierde,
+// −1 si la abandona (PBI-17) y 0 si la abandona su compañero, aunque la pareja
+// acabe ganando con la máquina que lo sustituye. No son los tantos de la partida
+// (puntos_obtenidos, que siguen en el historial): con ellos el Guiñote, de
+// cientos de tantos, se comía al Mus y el ranking global no tenía sentido.
+const PUNTOS_PARTIDA = `CASE
+         WHEN x.abandono THEN -1
+         WHEN x.gano AND NOT x.abandono_companero THEN 1
+         ELSE 0
+       END`;
+
+// GET /api/ranking?juego=guinote — PBI-07. Sin `juego`, el ranking global (los
+// tres juegos); con él, el de ese juego. No hay tabla propia: se agrega
+// partida_jugadores (ver docs/analisis_funcional_app.md §4). Salen todos los que
+// han jugado, también con 0 o con puntos negativos; las partidas contra la
+// máquina no cuentan (PBI-20). Orden: puntos, y a igualdad, más partidas ganadas
+// y luego nombre. `posicion` usa RANK() solo sobre los puntos, así que los
+// empatados a puntos comparten puesto y el siguiente se salta (1, 1, 3...).
 async function obtenerRanking({ juego, limite } = {}) {
   if (juego !== undefined) validarJuego(juego);
   const filas = validarLimite(limite);
 
   const { rows } = await pool.query(
-    `SELECT u.id AS usuario_id, u.nombre_visible,
-            SUM(pj.puntos_obtenidos)::int AS puntos_totales,
+    `WITH jugadas AS (
+       SELECT pj.usuario_id, pj.gano, pj.abandono,
+              EXISTS (
+                SELECT 1 FROM partida_jugadores c
+                 WHERE c.partida_id = pj.partida_id AND c.equipo = pj.equipo
+                   AND c.usuario_id <> pj.usuario_id AND c.abandono
+              ) AS abandono_companero
+       FROM partida_jugadores pj
+       JOIN partidas p ON p.id = pj.partida_id
+       WHERE ($1::text IS NULL OR p.juego = $1)
+         AND (p.resultado_json->>'contra_maquina') IS DISTINCT FROM 'true'
+     )
+     SELECT u.id AS usuario_id, u.nombre_visible,
+            SUM(${PUNTOS_PARTIDA})::int AS puntos_totales,
             COUNT(*)::int AS partidas_jugadas,
-            COUNT(*) FILTER (WHERE pj.gano)::int AS partidas_ganadas,
-            RANK() OVER (ORDER BY SUM(pj.puntos_obtenidos) DESC)::int AS posicion
-     FROM partida_jugadores pj
-     JOIN partidas p ON p.id = pj.partida_id
-     JOIN usuarios u ON u.id = pj.usuario_id
-     WHERE ($1::text IS NULL OR p.juego = $1)
-       AND (p.resultado_json->>'contra_maquina') IS DISTINCT FROM 'true'
+            COUNT(*) FILTER (WHERE x.gano)::int AS partidas_ganadas,
+            COUNT(*) FILTER (WHERE NOT x.gano AND NOT x.abandono)::int AS partidas_perdidas,
+            COUNT(*) FILTER (WHERE x.abandono)::int AS partidas_abandonadas,
+            RANK() OVER (ORDER BY SUM(${PUNTOS_PARTIDA}) DESC)::int AS posicion
+     FROM jugadas x
+     JOIN usuarios u ON u.id = x.usuario_id
      GROUP BY u.id, u.nombre_visible
      ORDER BY puntos_totales DESC, partidas_ganadas DESC, u.nombre_visible ASC
      LIMIT $2`,
