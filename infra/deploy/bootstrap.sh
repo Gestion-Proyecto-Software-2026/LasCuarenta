@@ -12,7 +12,8 @@
 #      aleatorios (JWT_SECRET, INTERNAL_API_SECRET, contraseña de PostgreSQL).
 #   3. Genera un certificado autofirmado para que nginx arranque antes de pedir
 #      el de Let's Encrypt (infra/deploy/certificado.sh).
-#   4. Temporizador systemd que renueva el certificado cada día.
+#   4. Cortafuegos del host (firewalld): solo SSH, 80/TCP, 443/TCP y 9000/UDP.
+#   5. Temporizador systemd que renueva el certificado cada día.
 set -euo pipefail
 
 DEPLOY_DIR="${DEPLOY_DIR:-/opt/lascuarenta}"
@@ -67,6 +68,22 @@ if [ ! -f "$DEPLOY_DIR/certs/fullchain.pem" ]; then
     -subj "/CN=$DOMAIN" \
     -keyout "$DEPLOY_DIR/certs/privkey.pem" \
     -out "$DEPLOY_DIR/certs/fullchain.pem"
+fi
+
+echo "==> Cortafuegos (firewalld)"
+if systemctl is-active --quiet firewalld; then
+  sudo firewall-cmd --permanent --add-service=ssh
+  sudo firewall-cmd --permanent --add-port=80/tcp
+  sudo firewall-cmd --permanent --add-port=443/tcp
+  sudo firewall-cmd --permanent --add-port=9000/udp
+  # PostgreSQL (5432) y el backend (3000) no se abren: la BD no publica
+  # puertos y el backend solo escucha en 127.0.0.1.
+  sudo firewall-cmd --permanent --remove-port=5432/tcp 2>/dev/null || true
+  sudo firewall-cmd --permanent --remove-port=3000/tcp 2>/dev/null || true
+  sudo firewall-cmd --reload
+  sudo firewall-cmd --list-all
+else
+  echo "firewalld no está activo: revisad el cortafuegos del host a mano." >&2
 fi
 
 echo "==> Renovación diaria del certificado (systemd)"
