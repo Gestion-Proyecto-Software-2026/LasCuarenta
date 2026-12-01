@@ -1,23 +1,43 @@
-# Proxy inverso para el backend REST (API).
-# El servidor de partida (ENet/UDP) NO pasa por aquí: no lo necesita,
-# ya que no hay cliente Web que exija TLS en ese canal.
+# Proxy inverso para el backend REST (API), plantilla de la imagen oficial de
+# nginx: al arrancar sustituye ${DOMAIN} (de /opt/lascuarenta/.env) y la deja
+# en /etc/nginx/conf.d/default.conf. La monta infra/docker-compose.prod.yml.
+#
+# El servidor de partida (ENet/UDP) NO pasa por aquí: el cliente se conecta
+# directamente a GAME_SERVER_ADDRESS (puerto 9000/UDP).
 
 server {
     listen 80;
-    server_name api.tudominio.com;
-    return 301 https://$host$request_uri;
+    listen [::]:80;
+    server_name ${DOMAIN};
+
+    # Reto HTTP-01 de Let's Encrypt (infra/deploy/certificado.sh).
+    location /.well-known/acme-challenge/ {
+        root /var/www/acme;
+    }
+
+    location / {
+        return 301 https://$host$request_uri;
+    }
 }
 
 server {
     listen 443 ssl;
-    server_name api.tudominio.com;
+    listen [::]:443 ssl;
+    http2 on;
+    server_name ${DOMAIN};
 
-    ssl_certificate     /etc/letsencrypt/live/api.tudominio.com/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/api.tudominio.com/privkey.pem;
+    # Autofirmado hasta que se pide el de Let's Encrypt; mismo nombre de fichero.
+    ssl_certificate     /etc/nginx/certs/fullchain.pem;
+    ssl_certificate_key /etc/nginx/certs/privkey.pem;
+    ssl_protocols       TLSv1.2 TLSv1.3;
+
+    client_max_body_size 1m;
 
     location / {
         proxy_pass http://backend:3000;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
     }
 }
