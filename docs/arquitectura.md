@@ -84,7 +84,7 @@ En `game/client/ui/mesa/`, `animaciones_mesa.gd` (PBI-22) anima la mesa: lo crea
 | Base de datos | PostgreSQL 16 | Extensión `pgcrypto` para `gen_random_uuid()` (`migrations/001_init.sql`) |
 | Autenticación | JWT (`jsonwebtoken`) + `bcrypt` para contraseñas | Verificado en `backend/src/middleware/auth.js` |
 | Envío de correo | `nodemailer` (SMTP) | Solo para `POST /auth/recuperar`; credenciales en `SMTP_*` (`backend/.env.example`) |
-| Proxy inverso / TLS | nginx + Let's Encrypt (Certbot) | Solo delante del backend REST (`infra/nginx/nginx.conf`) |
+| Proxy inverso / TLS | nginx + Let's Encrypt (Certbot) | Solo delante del backend REST (`infra/nginx/nginx.conf.template`) |
 | Orquestación local/dev | Docker Compose | Levanta `db` + `backend` + `game-server` (`docker-compose.yml`, `game/Dockerfile`); solo el cliente se ejecuta fuera de Compose (no tiene sentido dockerizar una app de escritorio) |
 
 ---
@@ -101,10 +101,14 @@ En `game/client/ui/mesa/`, `animaciones_mesa.gd` (PBI-22) anima la mesa: lo crea
    `BACKEND_URL` es opcional (por defecto `http://localhost:3000/api`; dentro de Compose, `game-server` usa `http://backend:3000/api`).
 4. Para arrancar el backend fuera de Docker (`npm run dev` en `backend/`), copiad `backend/.env.example` a `backend/.env`: `src/index.js` lo carga al arrancar, y las variables que ya existan en el entorno tienen prioridad.
 
-**Producción (según `infra/nginx/nginx.conf`):**
-- nginx expone `api.tudominio.com` en el puerto 443, con certificado TLS de Let's Encrypt, y hace `proxy_pass` a `backend:3000`. El puerto 80 solo redirige a HTTPS.
-- El servidor de partida no está detrás de nginx: el cliente se conecta directamente por ENet/UDP a la `servidor_direccion` (`host:puerto`) que el backend le entrega al completarse una sala (contrato en `analisis_funcional_app.md` §5).
-- No hay todavía definición de cómo se orquesta el servidor de partida en producción (una instancia por sala, un pool, reinicio ante caída, etc.) ni de balanceo entre varias instancias del backend — pendiente de decidir cuando el equipo aborde el despliegue real.
+**Producción (`infra/docker-compose.prod.yml`, README §12):**
+- Un único servidor (Oracle Cloud, Oracle Linux 9) con Docker Compose y cuatro servicios, todos con `restart: always` y healthchecks: `db`, `backend`, `game-server` y `nginx`. Los secretos (`JWT_SECRET`, `INTERNAL_API_SECRET`, contraseña de PostgreSQL) se generan al preparar el servidor (`infra/deploy/bootstrap.sh`) y viven solo en `/opt/lascuarenta/.env`, fuera del repositorio.
+- nginx expone el backend en `https://$DOMAIN` (puerto 443, certificado de Let's Encrypt renovado a diario por un temporizador systemd) y hace `proxy_pass` a `backend:3000`. El puerto 80 solo redirige a HTTPS y atiende el reto HTTP-01.
+- PostgreSQL no publica puertos y el backend solo escucha en `127.0.0.1:3000`. Desde internet solo están abiertos 80/TCP, 443/TCP y 9000/UDP (lista de seguridad de OCI + firewalld).
+- El servidor de partida no está detrás de nginx: el cliente se conecta directamente por ENet/UDP a la `servidor_direccion` (`GAME_SERVER_ADDRESS`, `host:9000`) que el backend le entrega al completarse una sala (contrato en `analisis_funcional_app.md` §5). Un único proceso aloja todas las salas, suficiente para el mínimo de 5 partidas simultáneas; si se cae, Docker lo reinicia (las partidas en curso se pierden).
+- Las migraciones se aplican con `infra/deploy/migrar.sh` (tabla `schema_migrations`), no con `docker-entrypoint-initdb.d`.
+- Despliegue continuo: un tag `v*` lanza `.github/workflows/deploy.yml`, que pasa los tests del backend, sube el código por SSH y ejecuta `infra/deploy/deploy.sh` (actualiza el sistema, reconstruye imágenes, migra y relanza todo). Las PR no despliegan.
+- Sin balanceo entre varias instancias del backend: con un solo servidor no hace falta para la carga prevista.
 
 ---
 

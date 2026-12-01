@@ -134,7 +134,11 @@ La fuente es la Definición de Hecho de la Práctica 1:
 │   ├── shared/              Carta, Baraja, CanalRed (un RPC por canal: jugadas y chat) y MensajesRed
 │   ├── tests/               tests GUT: unit/ (refleja la ruta del script) e integration/
 │   └── addons/gut/          framework de testing GUT
-├── infra/nginx/             proxy inverso con TLS delante del backend
+├── infra/
+│   ├── docker-compose.prod.yml  producción: BD, backend, servidor de partida y nginx
+│   ├── .env.prod.example    qué variables lleva el .env del servidor (sin secretos)
+│   ├── nginx/               plantilla del proxy inverso con TLS delante del backend
+│   └── deploy/              bootstrap.sh, deploy.sh, migrar.sh, certificado.sh (§12)
 ├── docs/                    análisis funcional, arquitectura, diagramas
 ├── docker-compose.yml       PostgreSQL + backend para desarrollo
 └── CONTRIBUTING.md          flujo de ramas, Pull Requests y Definición de Hecho
@@ -397,8 +401,9 @@ Workflows de `.github/workflows/`:
 | `Backend CI` (`backend-ci.yml`, check `backend`) | Todas las PR (si no tocan `backend/` sale en verde sin ejecutar nada) y push a `main` que tocan `backend/` | `npm ci`, `npm run lint`, `npm run format:check`, `npm test` con Node 20 |
 | `Godot CI` (`godot-ci.yml`, check `godot`) | Todas las PR (si no tocan `game/` sale en verde sin ejecutar nada) y push a `main` que tocan `game/` | Todos los tests GUT en headless con Godot 4.7.2 |
 | `Build and release client` (`godot-release.yml`) | Al subir un tag `v*` | Exporta el cliente para Windows y Linux y publica una GitHub Release con los ejecutables |
+| `Deploy to production` (`deploy.yml`) | Al subir un tag `v*` (nunca en PR ni en push a `main`) | Pasa los tests del backend y despliega el tag en el servidor: actualiza el sistema, reconstruye las imágenes, aplica migraciones y relanza todo (§12) |
 
-**Publicar una versión del cliente.** Las versiones no tienen rama propia: salen de un tag sobre `main`.
+**Publicar una versión (cliente + servidor).** Las versiones no tienen rama propia: salen de un tag sobre `main`. El mismo tag publica el cliente y despliega el servidor.
 
 ```bash
 git checkout main && git pull
@@ -418,12 +423,88 @@ godot --headless --export-release "Linux" ../build/cartas-online-linux.x86_64
 
 ## 12. Despliegue en producción
 
-Según [`infra/nginx/nginx.conf`](infra/nginx/nginx.conf) y [`docs/arquitectura.md`](docs/arquitectura.md) §4:
+Backend, PostgreSQL, servidor de partida y nginx corren en un servidor Oracle Cloud (Oracle Linux 9) con [`infra/docker-compose.prod.yml`](infra/docker-compose.prod.yml). Detalle de la arquitectura en [`docs/arquitectura.md`](docs/arquitectura.md) §4.
 
-- **nginx** expone el backend en `api.tudominio.com:443`, con certificado de Let's Encrypt, y hace `proxy_pass` a `backend:3000`. El puerto 80 solo redirige a HTTPS.
-- **El servidor de partida no pasa por nginx.** Los clientes se conectan directamente por ENet/UDP a la dirección de `GAME_SERVER_ADDRESS`.
-- Un único proceso del servidor de partida aloja todas las salas, suficiente para el mínimo de 5 partidas simultáneas.
-- **Pendiente de decidir:** cómo se orquesta el servidor de partida en producción (una instancia por sala, un pool, reinicio ante caídas) y el balanceo entre varias instancias del backend.
+```text
+internet ──443/TCP (HTTPS)──▶ nginx ──▶ backend:3000 ──▶ db:5432 (sin puerto publicado)
+         ──80/TCP──▶ nginx (solo redirige a HTTPS y atiende el reto de Let's Encrypt)
+         ──9000/UDP (ENet)──▶ game-server ──HTTP interno──▶ backend:3000
+```
+
+| Servicio | Puertos en el host | Notas |
+|---|---|---|
+| `db` (postgres:16) | ninguno | solo la ven los contenedores; datos en el volumen `lascuarenta_db_data` |
+| `backend` | `127.0.0.1:3000` | solo local (para depurar por túnel SSH); desde fuera se entra por nginx |
+| `game-server` | `9000/udp` | el cliente se conecta directo a `GAME_SERVER_ADDRESS`, sin nginx |
+| `nginx` | `80`, `443` | TLS con Let's Encrypt; plantilla en [`infra/nginx/nginx.conf.template`](infra/nginx/nginx.conf.template) |
+
+Todos con `restart: always` y healthchecks: se levantan solos si se caen y al reiniciar el servidor.
+
+**En el servidor** todo vive en `/opt/lascuarenta`:
+
+```text
+/opt/lascuarenta/
+├── .env              secretos de producción (permisos 600, NUNCA en el repo)
+├── releases/<tag>/   código de cada versión desplegada (se guardan las 3 últimas)
+├── current ->        enlace a la versión en marcha
+├── certs/            certificado que usa nginx (autofirmado hasta pedir el de Let's Encrypt)
+├── letsencrypt/      estado de certbot
+└── acme/             reto HTTP-01
+```
+
+### 12.1 Preparar un servidor nuevo (una sola vez)
+
+1. En la consola de OCI, en la *security list* (o NSG) de la subred, abrir **solo** `80/TCP`, `443/TCP` y `9000/UDP` desde `0.0.0.0/0` (el 22/TCP ya viene abierto). **No** abrir 5432 ni 3000.
+2. Copiar el repo al servidor y lanzar el bootstrap, que instala Docker, crea `/opt/lascuarenta/.env` con secretos aleatorios (`openssl rand`), un certificado autofirmado provisional, el cortafuegos del host (firewalld: ssh, 80, 443, 9000/udp) y el temporizador que renueva el certificado:
+   ```bash
+   DOMAIN=129-151-235-232.sslip.io GAME_SERVER_ADDRESS=129.151.235.232:9000 \
+     bash infra/deploy/bootstrap.sh
+   ```
+   Sin dominio propio sirve `<ip-con-guiones>.sslip.io`, que resuelve a esa IP. Con dominio propio, se cambia `DOMAIN` en `/opt/lascuarenta/.env`.
+3. Primer despliegue: subir un tag (§12.2) o, a mano en el servidor, `bash infra/deploy/deploy.sh v0.0.0-manual <tarball>` (el tarball sale de `git archive --format=tar.gz -o release.tgz HEAD`).
+4. Con los puertos ya abiertos, pedir el certificado de Let's Encrypt (luego se renueva solo cada día):
+   ```bash
+   bash /opt/lascuarenta/current/infra/deploy/certificado.sh
+   ```
+
+### 12.2 Actualizar (despliegue continuo por tags)
+
+Cada tag `v*` sobre `main` despliega solo ([`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)); las PR y los push a `main` **no** despliegan:
+
+```bash
+git checkout main && git pull
+git tag v0.3.0
+git push origin v0.3.0
+```
+
+El workflow pasa los tests del backend y, si salen en verde, sube el código del tag por SSH y lanza [`infra/deploy/deploy.sh`](infra/deploy/deploy.sh), que:
+
+1. Actualiza los paquetes del sistema (`dnf upgrade`). Si hace falta reiniciar (kernel nuevo) lo avisa en el log, pero no reinicia solo.
+2. Reconstruye las imágenes del backend y del servidor de partida (con las bases actualizadas) y baja `postgres` y `nginx` nuevos.
+3. Aplica las migraciones pendientes de `backend/migrations/` con [`infra/deploy/migrar.sh`](infra/deploy/migrar.sh) (tabla `schema_migrations`). En producción **no** se usa `docker-entrypoint-initdb.d`: una migración nueva se aplica sola en el siguiente despliegue.
+4. Relanza todos los servicios y comprueba `/health` por nginx. Si falla, el job sale en rojo con los logs.
+
+Los secretos del workflow están en *Settings → Secrets and variables → Actions*: `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY` (clave SSH exclusiva para el despliegue) y `DEPLOY_KNOWN_HOSTS` (`ssh-keyscan <host>`).
+
+**Volver a una versión anterior** (si su carpeta sigue en `releases/`):
+
+```bash
+ssh opc@<servidor> 'bash /opt/lascuarenta/releases/v0.2.0/infra/deploy/deploy.sh v0.2.0'
+```
+
+### 12.3 Operación
+
+```bash
+cd /opt/lascuarenta/current
+alias dc='docker compose -p lascuarenta -f infra/docker-compose.prod.yml --env-file /opt/lascuarenta/.env'
+dc ps                        # estado
+dc logs -f backend           # logs (también game-server, nginx, db)
+dc exec db psql -U cartas cartas_online
+docker exec lascuarenta-db-1 pg_dump -U cartas cartas_online > copia.sql   # copia de seguridad
+ssh -L 3000:127.0.0.1:3000 opc@<servidor>   # backend directo, sin nginx (p. ej. /api/docs)
+```
+
+El cliente se apunta al servidor con la variable `BACKEND_URL=https://<DOMAIN>/api` (por defecto `http://localhost:3000/api`).
 
 **Límites de confianza:**
 
@@ -431,6 +512,7 @@ Según [`infra/nginx/nginx.conf`](infra/nginx/nginx.conf) y [`docs/arquitectura.
 - El canal ENet no lleva TLS: es un juego por turnos y la identidad se valida con el token en `unirse_partida`.
 - Las rutas `/interno/*` solo las llama el servidor de partida, con el secreto compartido.
 - El backend no valida reglas de juego: solo guarda lo que le informa el servidor de partida.
+- PostgreSQL no tiene puerto publicado y el backend solo escucha en `127.0.0.1`: desde internet solo se llega a 80/443 (nginx) y 9000/UDP.
 
 ---
 
