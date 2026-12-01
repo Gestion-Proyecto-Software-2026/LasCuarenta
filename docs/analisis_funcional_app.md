@@ -577,6 +577,7 @@ Basado en las reglas oficiales aportadas por el equipo. A diferencia de Guiñote
 ## 12. Cómo mantener esto sincronizado
 
 - Si alguien cambia un contrato (un campo de la API, un mensaje de red, una regla), **se actualiza este archivo en el mismo Pull Request** — no después, no "ya lo digo en el chat del grupo".
+- La pantalla de reglas del cliente (PBI-18, `game/client/ui/reglas/textos_reglas.gd`) resume §8-§10 para los jugadores: objetivo, valor de las cartas y cómo se gana. Si cambia una regla de esas secciones, se cambia también ese resumen en el mismo Pull Request.
 - Antes de pedirle a vuestra IA que implemente una PBI, decidle explícitamente qué sección de este documento es la relevante (por ejemplo: "implementa el endpoint POST /auth/registro según la sección 5 de analisis_funcional.md").
 - Las secciones marcadas con ⚠️ son avisos permanentes para quien programe (p. ej. que Guiñote y Tute no comparten la tabla de valores de cartas), no decisiones pendientes.
 - **Corrección de reglas (23/09/2026):** la fuente usada originalmente para §8 (Guiñote) tenía mal el reparto y la fase de robo; se ha corregido contra el reglamento oficial del torneo aportado por el equipo. Mus (§9) y Tute (§10) no se han tocado en esta revisión — si alguien detecta el mismo tipo de problema en esas secciones, hay que avisar para corregirlas también con una fuente igual de fiable.

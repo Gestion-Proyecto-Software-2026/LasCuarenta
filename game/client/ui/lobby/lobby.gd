@@ -11,6 +11,8 @@ const ESCENA_ESPERA := "res://client/ui/espera/espera.tscn"
 const ESCENA_RANKING := "res://client/ui/ranking/ranking.tscn"
 ## Ajustes del cliente, como el sonido (PBI-21).
 const PanelAjustes := preload("res://client/ui/ajustes/panel_ajustes.gd")
+## Resumen de las reglas de cada juego (PBI-18).
+const PanelReglas := preload("res://client/ui/reglas/panel_reglas.gd")
 
 @onready var etiqueta_usuario: Label = %EtiquetaUsuario
 @onready var etiqueta_error: Label = %EtiquetaError
@@ -21,12 +23,15 @@ const PanelAjustes := preload("res://client/ui/ajustes/panel_ajustes.gd")
 @onready var boton_cerrar_sesion: Button = %BotonCerrarSesion
 @onready var boton_ranking: Button = %BotonRanking
 @onready var boton_ajustes: Button = %BotonAjustes
+@onready var boton_reglas: Button = %BotonReglas
 @onready var lista_salas: VBoxContainer = %ListaSalas
 
 ## Por defecto el autoload; los tests de GUT lo sustituyen por un doble.
 var api = ClienteApi
 ## Se crea la primera vez que se pulsa "Ajustes" y luego se reutiliza.
 var panel_ajustes: AcceptDialog
+## Igual con las reglas (PBI-18).
+var panel_reglas: AcceptDialog
 
 
 func _ready() -> void:
@@ -41,6 +46,7 @@ func _ready() -> void:
 	boton_cerrar_sesion.pressed.connect(_on_boton_cerrar_sesion_pressed)
 	boton_ranking.pressed.connect(_on_boton_ranking_pressed)
 	boton_ajustes.pressed.connect(_on_boton_ajustes_pressed)
+	boton_reglas.pressed.connect(_on_boton_reglas_pressed)
 	refrescar()
 
 
@@ -55,6 +61,15 @@ func _on_boton_ajustes_pressed() -> void:
 		panel_ajustes.name = "PanelAjustes"
 		add_child(panel_ajustes)
 	panel_ajustes.popup_centered()
+
+
+## Las reglas tampoco: un panel encima del lobby, con una pestaña por juego.
+func _on_boton_reglas_pressed() -> void:
+	if panel_reglas == null:
+		panel_reglas = PanelReglas.new()
+		panel_reglas.name = "PanelReglas"
+		add_child(panel_reglas)
+	panel_reglas.mostrar()
 
 
 func refrescar() -> void:
