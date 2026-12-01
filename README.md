@@ -473,8 +473,8 @@ Cada tag `v*` sobre `main` despliega solo ([`.github/workflows/deploy.yml`](.git
 
 ```bash
 git checkout main && git pull
-git tag v0.3.0
-git push origin v0.3.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
 El workflow pasa los tests del backend y, si salen en verde, sube el código del tag por SSH y lanza [`infra/deploy/deploy.sh`](infra/deploy/deploy.sh), que:

@@ -20,6 +20,10 @@ jobs:
           use-dotnet: false
           # Sin las plantillas de exportación, --export-release falla.
           include-templates: true
+      # Godot no crea la carpeta de destino: sin ella falla con
+      # "The given export path doesn't exist".
+      - name: Crear la carpeta de salida
+        run: mkdir -p build
       - name: Export Windows build
         working-directory: game
         run: godot --headless --export-release "Windows Desktop" ../build/cartas-online-windows.exe
