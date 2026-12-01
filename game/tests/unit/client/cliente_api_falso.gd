@@ -99,7 +99,7 @@ func quitar_maquina(sala_id: String, posicion: int) -> Dictionary:
 	return respuesta_maquina
 
 
-func obtener_ranking(juego: String = "guinote") -> Dictionary:
+func obtener_ranking(juego: String = "") -> Dictionary:
 	llamadas.append(["obtener_ranking", juego])
 	await _esperar()
 	return respuesta_ranking
