@@ -563,6 +563,69 @@ func test_el_chat_tiene_el_boton_de_ajustes_y_abre_el_panel() -> void:
 	partida.panel_ajustes.hide()
 
 
+# --- Reglas (PBI-18) ---
+
+func test_el_boton_de_reglas_esta_junto_a_abandonar() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+	var boton: Button = partida.find_child("BotonReglas", true, false)
+	var abandonar: Button = partida.find_child("BotonAbandonar", true, false)
+	assert_not_null(boton)
+	assert_true(boton.visible)
+	assert_eq(boton.text, "?")
+	assert_lt(boton.position.x + boton.size.x, abandonar.position.x, "a su izquierda, sin taparlo")
+	assert_eq(boton.position.y, abandonar.position.y)
+
+
+func test_el_boton_de_reglas_abre_las_del_juego_de_la_mesa() -> void:
+	await _abrir("mus", JUGADORES_4, MUS)
+	assert_null(partida.panel_reglas, "no se crea hasta que hace falta")
+	partida.boton_reglas.pressed.emit()
+	assert_not_null(partida.panel_reglas)
+	assert_true(partida.panel_reglas.visible)
+	assert_eq(partida.panel_reglas.pestanas.current_tab, 1, "la pestaña del Mus")
+	assert_true(partida.panel_reglas.nota_partida.visible)
+	partida.panel_reglas.hide()
+
+
+func test_el_tute_de_dos_abre_las_reglas_del_tute() -> void:
+	await _abrir("tute", JUGADORES_2, GUINOTE)
+	partida.abrir_reglas()
+	assert_eq(partida.panel_reglas.pestanas.current_tab, 2)
+	partida.panel_reglas.hide()
+
+
+func test_con_las_reglas_abiertas_la_partida_sigue() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+	partida.abrir_reglas()
+	assert_true(partida.panel_reglas.visible)
+
+	# Juega el rival mientras se leen las reglas: la mesa lo pinta igual.
+	red.estado_actualizado.emit(_con(GUINOTE, {
+		"turno": 0,
+		"baza_actual": [{"jugador_id": 1, "carta_id": "espadas_1"}],
+		"cartas_por_jugador": [6, 5],
+		"ultima_jugada": {"numero": 1, "jugador_id": 1, "tipo": "jugar_carta", "carta_id": "espadas_1"},
+	}))
+	await wait_frames(2)
+
+	assert_eq((partida._estado_en_mesa.get("ultima_jugada", {}) as Dictionary).get("numero"), 1)
+	assert_false(red.llamadas.has(["desconectar"]), "no se corta la conexión")
+	assert_true(partida.is_inside_tree(), "sigue en la mesa")
+	partida.panel_reglas.hide()
+	assert_true(partida.find_child("BotonAbandonar", true, false).visible, "al cerrarlas, la mesa está como estaba")
+
+
+func test_al_terminar_el_boton_de_reglas_no_tapa_volver_al_lobby() -> void:
+	await _abrir("guinote", JUGADORES_2, GUINOTE)
+	partida._terminar("Has ganado")
+	var lobby: Button = partida.find_child("BotonVolverLobby", true, false)
+	assert_true(partida.boton_reglas.visible)
+	assert_lt(partida.boton_reglas.position.x + partida.boton_reglas.size.x, lobby.position.x)
+	partida.abrir_reglas()
+	assert_false(partida.panel_reglas.nota_partida.visible, "la partida ya ha terminado")
+	partida.panel_reglas.hide()
+
+
 # --- Abandonar la partida (PBI-17) ---
 
 func test_abandonar_esta_a_la_vista_durante_la_partida() -> void:

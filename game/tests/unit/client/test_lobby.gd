@@ -168,6 +168,32 @@ func test_el_boton_de_ajustes_abre_el_panel() -> void:
 	panel.hide()
 
 
+# --- Reglas (PBI-18) ---
+
+func test_el_boton_de_reglas_esta_en_la_fila_de_acciones() -> void:
+	var reglas := _boton("BotonReglas")
+	assert_not_null(reglas)
+	assert_eq(reglas.text, "Reglas")
+	assert_true(reglas.flat, "mismo estilo que Historial")
+	assert_eq(reglas.get_parent(), _boton("BotonAjustes").get_parent())
+
+
+func test_el_boton_de_reglas_abre_el_panel_sin_salir_del_lobby() -> void:
+	assert_null(lobby.panel_reglas, "no se crea hasta que hace falta")
+	_boton("BotonReglas").pressed.emit()
+	var panel: AcceptDialog = lobby.find_child("PanelReglas", true, false)
+	assert_not_null(panel)
+	assert_true(panel.visible)
+	assert_eq(panel.title, "Reglas")
+	assert_false(panel.nota_partida.visible, "en el lobby no hay partida")
+	assert_true(lobby.is_inside_tree(), "sigue en el lobby")
+	panel.hide()
+	_boton("BotonReglas").pressed.emit()
+	assert_true(panel.visible, "se vuelve a abrir el mismo")
+	assert_eq(lobby.find_children("PanelReglas", "", true, false).size(), 1)
+	panel.hide()
+
+
 func test_con_el_boton_de_ajustes_el_lobby_sigue_cabiendo_en_la_ventana_base() -> void:
 	var minimo: Vector2 = lobby.find_child("PanelCartulina", true, false).get_combined_minimum_size()
 	assert_lt(minimo.x, 1152.0, "ancho mínimo del panel: %s" % minimo)
