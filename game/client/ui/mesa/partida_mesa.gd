@@ -24,6 +24,7 @@ const ChatMesa := preload("res://client/ui/mesa/chat_mesa.gd")
 const SonidosMesa := preload("res://client/ui/mesa/sonidos_mesa.gd")
 const PanelUltimaBaza := preload("res://client/ui/mesa/panel_ultima_baza.gd")
 const PanelAjustes := preload("res://client/ui/ajustes/panel_ajustes.gd")
+const PanelReglas := preload("res://client/ui/reglas/panel_reglas.gd")
 const ANUNCIO_PAUSA := "Partida en pausa: denuncia en el chat"
 
 ## En el Mus, al acabar cada mano se enseñan las cartas este tiempo (por pausa_baza).
@@ -55,6 +56,9 @@ var panel_ultima_baza: AcceptDialog
 var chat: Control
 ## Ajustes del cliente (PBI-21); se crea la primera vez que se abre.
 var panel_ajustes: AcceptDialog
+## Reglas de los juegos (PBI-18), con el botón "?"; se crea la primera vez que se abre.
+var panel_reglas: AcceptDialog
+var boton_reglas: Button
 
 var _boton_lobby: Button
 var _boton_abandonar: Button
@@ -92,6 +96,7 @@ func _ready() -> void:
 	_crear_boton_ultima_baza()
 	_crear_boton_lobby()
 	_crear_boton_abandonar()
+	_crear_boton_reglas()
 	_crear_chat()
 
 	red.estado_actualizado.connect(_on_estado_recibido)
@@ -191,6 +196,42 @@ func abrir_ajustes() -> void:
 		panel_ajustes.ajustes = ajustes
 		add_child(panel_ajustes)
 	panel_ajustes.popup_centered()
+
+
+## "?" arriba a la derecha, junto a "Abandonar": abre las reglas encima de la
+## mesa. No es otra escena, así que la conexión, el estado de la mesa y la
+## cuenta atrás siguen mientras se leen.
+func _crear_boton_reglas() -> void:
+	boton_reglas = Button.new()
+	boton_reglas.name = "BotonReglas"
+	boton_reglas.text = "?"
+	boton_reglas.tooltip_text = "Reglas del juego"
+	boton_reglas.custom_minimum_size = Vector2(34, 34)
+	boton_reglas.add_theme_font_size_override("font_size", 18)
+	boton_reglas.z_index = 200
+	_colocar_boton_reglas(_boton_abandonar.position.x)
+	boton_reglas.pressed.connect(abrir_reglas)
+	add_child(boton_reglas)
+
+
+## Pone el "?" a la izquierda del botón que empieza en [param x].
+func _colocar_boton_reglas(x: float) -> void:
+	boton_reglas.position = Vector2(x - boton_reglas.custom_minimum_size.x - 8.0, 8.0)
+
+
+func abrir_reglas() -> void:
+	if panel_reglas == null:
+		panel_reglas = PanelReglas.new()
+		panel_reglas.name = "PanelReglas"
+		add_child(panel_reglas)
+	panel_reglas.mostrar(_juego_para_reglas(), not _terminada)
+
+
+## El juego de esta mesa, aunque aún no haya llegado el primer estado.
+func _juego_para_reglas() -> String:
+	if not _juego.is_empty():
+		return _juego
+	return juego_de_mesa(red.config.get("juego", ""), red.config.get("jugadores", []).size())
 
 
 func _crear_boton_lobby() -> void:
@@ -458,6 +499,8 @@ func _terminar(texto: String) -> void:
 	tapete.mostrar_resultado(texto)
 	_boton_lobby.position = Vector2(tapete.get_viewport_rect().size.x - 200.0, 12.0)
 	_boton_lobby.show()
+	# Las reglas se pueden seguir leyendo: el "?" pasa al lado de "Volver al lobby".
+	_colocar_boton_reglas(_boton_lobby.position.x)
 
 
 func _on_boton_lobby_pressed() -> void:
