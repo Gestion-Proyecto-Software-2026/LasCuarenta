@@ -67,13 +67,13 @@ Estas decisiones ya están tomadas. Si vuestra IA propone algo distinto, corregi
 | `salas` | `id`, `juego` (`guinote`/`mus`/`tute`), `estado` (`esperando`/`en_curso`/`finalizada`), `capacidad` (2 o 4), `creador_id` → `usuarios.id`, `nombre` (1-40 caracteres, por defecto "Sala de Guiñote"), `password_hash` (nullable; bcrypt del SHA-256 que envía el cliente, igual que `usuarios.password_hash`), `fecha_creacion` | |
 | `sala_participantes` | `sala_id`, `usuario_id`, `posicion` (0-3 a 4 jugadores, 0-1 a 2), `equipo` (0/1; con pareja a 4, cada jugador el suyo a 2 — `equipo_de(posicion) = posicion % 2`, igual en Guiñote y Mus) | Tabla puente |
 | `partidas` | `id`, `sala_id` (único), `juego`, `fecha_inicio`, `fecha_fin`, `resultado_json`, `causa` (`completa` por defecto) | Registro histórico de una partida ya terminada. Una sala aloja una sola partida: el índice único sobre `sala_id` impide registrarla dos veces si el servidor de partida reintenta (§5). `fecha_inicio` y `fecha_fin` son las reales, las que manda el servidor de partida. `causa` es por qué terminó (`completa` o `renuncio`); la lista válida la mantiene el backend, no un CHECK |
-| `partida_jugadores` | `partida_id`, `usuario_id`, `posicion` (nullable), `equipo`, `puntos_obtenidos`, `gano` (booleano) | Base para historial (PBI-06) y ranking (PBI-07). `posicion` es el asiento en la mesa (0-3), para listar compañero y rivales en orden; queda vacía en las partidas registradas antes de PBI-06 |
+| `partida_jugadores` | `partida_id`, `usuario_id`, `posicion` (nullable), `equipo`, `puntos_obtenidos`, `gano` (booleano), `abandono` (booleano) | Base para historial (PBI-06) y ranking (PBI-07). `posicion` es el asiento en la mesa (0-3), para listar compañero y rivales en orden; queda vacía en las partidas registradas antes de PBI-06 `abandono` dice si ese jugador abandonó la partida (PBI-17); lo usa el ranking (PBI-07) y se rellenó para las partidas antiguas a partir de `resultado_json.abandonaron` (`007_ranking_abandonos.sql`) |
 
 Índices de PBI-06 (`backend/migrations/005_historial_estadisticas.sql`): `partidas_sala_unica`, único, sobre `partidas(sala_id)`; `idx_partida_jugadores_usuario` sobre `partida_jugadores(usuario_id)` (las partidas de un usuario), e `idx_partidas_fecha_fin` sobre `partidas(fecha_fin DESC)` (el orden del historial).
 
 El **historial y las estadísticas** (PBI-06) salen de `partidas` + `partida_jugadores` cada vez que se piden: no se guardan en una tabla aparte.
 
-El **ranking** (PBI-07) se calcula agregando `partida_jugadores` — no hace falta tabla propia salvo que el rendimiento lo justifique más adelante.
+El **ranking** (PBI-07) se calcula agregando `partida_jugadores` — no hace falta tabla propia salvo que el rendimiento lo justifique más adelante. Puntúa partidas (+1 ganada, 0 perdida, −1 abandonada), no tantos: ver §5.
 
 ---
 
@@ -181,10 +181,21 @@ En el historial, `juego` (opcional: `guinote`, `mus` o `tute`) filtra por juego 
 ### Ranking (PBI-07)
 | Método | Ruta | Respuesta |
 |---|---|---|
-| GET | `/usuarios/:id/historial` | `200 [{ partida_id, juego, fecha, resultado, gano }]` |
-| GET | `/ranking?juego=guinote` | `200 [{ usuario_id, nombre_visible, puntos_totales, partidas_jugadas, partidas_ganadas, posicion }]` |
+| GET | `/ranking` | `200 [{ usuario_id, nombre_visible, puntos_totales, partidas_jugadas, partidas_ganadas, partidas_perdidas, partidas_abandonadas, posicion }]` — ranking global (los tres juegos) |
+| GET | `/ranking?juego=guinote` | Lo mismo, solo con las partidas de ese juego (`guinote`, `mus` o `tute`) |
 
-`/ranking` es **público** (no exige token). `puntos_totales` = suma de `partida_jugadores.puntos_obtenidos` del jugador en ese juego (sin `juego`, en todos). Orden: `puntos_totales` desc, a igualdad más `partidas_ganadas` y luego `nombre_visible`; `posicion` es el `RANK()` por puntos, así que los empatados a puntos comparten puesto (1, 2, 2, 4…). Parámetro opcional `limite` (1-500, 100 por defecto). `400` si `juego` o `limite` no son válidos. En el cliente se abre desde el botón *Ranking* del lobby (`game/client/ui/ranking/`).
+`/ranking` es **público** (no exige token). Se calcula agregando `partida_jugadores` (sin tabla propia), y **puntúa partidas, no tantos**: así el ranking global puede mezclar juegos, que si no el Guiñote, con cientos de tantos por partida, se comería al Mus. Por cada partida, cada jugador suma:
+
+| Situación | Puntos |
+|---|---|
+| Gana | +1 |
+| Pierde | 0 |
+| Abandona la partida (PBI-17, `partida_jugadores.abandono`) | −1 |
+| Su compañero abandona (a 4), gane o pierda la pareja | 0 |
+
+`puntos_totales` es la suma de esos puntos (puede ser negativa). `partidas_ganadas` cuenta las ganadas aunque no sumen (el compañero que gana con la máquina que sustituye a quien abandonó), `partidas_perdidas` las perdidas sin abandonar y `partidas_abandonadas` las que abandonó. Salen todos los que han jugado, también con 0 o con puntos negativos; las partidas contra la máquina no cuentan (PBI-20). Orden: `puntos_totales` desc, a igualdad más `partidas_ganadas` y luego `nombre_visible`; `posicion` es el `RANK()` solo por puntos, así que los empatados a puntos comparten puesto y el siguiente se salta (1, 1, 3…), como pide la HU-038 del backlog. Parámetro opcional `limite` (1-500, 100 por defecto). `400` si `juego` o `limite` no son válidos. En el cliente se abre desde el botón *Ranking* del lobby (`game/client/ui/ranking/`), con un selector Global / Guiñote / Mus / Tute.
+
+*Corrección (PBI-07):* la primera versión sumaba `partida_jugadores.puntos_obtenidos` (los tantos de cada partida), y se ha cambiado por esta puntuación.
 
 ### Interno (solo lo llama el servidor de partida, con secreto compartido servidor-a-servidor, nunca el cliente)
 | Método | Ruta | Cabecera | Body |
@@ -267,6 +278,8 @@ Mensajes sobre ENet (UDP) con formato `{ tipo, payload }` (`payload` siempre es 
 **Jugadas válidas:** cada `estado_partida` incluye `jugadas_validas`, la lista de lo que ese jugador puede enviar en ese momento, con el mismo formato con que se envía (`{ tipo, ...payload }`). El cliente la usa para saber qué cartas o botones activar, sin conocer las reglas. Puede quedarse desfasada si otro jugador actúa a la vez; en ese caso el servidor responde `error` y el siguiente `estado_partida` trae la lista buena.
 
 **Última jugada (PBI-12):** cada `estado_partida` incluye `ultima_jugada`, lo que todos pueden saber de la última jugada aceptada: `{ numero, jugador_id, tipo, ...datos públicos }` (`carta_id`, `palo`, `figura` o `cantidad`), o `{}` si aún no ha jugado nadie. De un descarte del Mus solo va `num_cartas`, nunca qué cartas. `numero` cuenta las jugadas de la partida, para distinguir una jugada nueva de un estado repetido (p. ej. al reconectarse). El cliente lo usa para anunciar lo que dice cada jugador ("¡Las 40!", "Envido 2"), para dejar la baza completa a la vista antes de recogerla y para saber que el servidor ha aceptado su carta.
+
+**Última baza (PBI-19):** en el Guiñote y el Tute (a 2 y a 4), cada `estado_partida` incluye `ultima_baza`: `{ ganador, cartas: [{ jugador_id, carta_id }] }`, con las cartas de la baza anterior en el orden en que se echaron y el asiento de quien la ganó, o `{}` si todavía no se ha cerrado ninguna baza de la mano (al empezar la partida y al empezar la vuelta, que se reparte de nuevo). Solo lleva cartas ya jugadas, que todos han visto en la mesa: nunca las de la mano de nadie. El Mus no tiene bazas: su equivalente es `ultima_mano` (§9, "Lo que se ve al terminar cada mano"), con las cartas de todos, que ya se enseñaron al terminar la mano, y los cobros. La mesa lo enseña con el botón "Última baza" ("Última mano" en el Mus), abajo a la derecha, desactivado mientras el campo viene vacío (`game/client/ui/mesa/panel_ultima_baza.gd`). *(Decisión pendiente de confirmar con el dueño de producto: en el Mus se enseña la última mano en vez de quitar el botón.)*
 
 **Motivo del rechazo (PBI-12):** si el motor tiene un método `explicar_rechazo(estado, jugador_id, jugada)`, `RoomManager` manda su texto en el `error` en vez del genérico "Jugada no válida". Lo tienen el Guiñote, el Tute y el Mus.
 
@@ -577,6 +590,7 @@ Basado en las reglas oficiales aportadas por el equipo. A diferencia de Guiñote
 ## 12. Cómo mantener esto sincronizado
 
 - Si alguien cambia un contrato (un campo de la API, un mensaje de red, una regla), **se actualiza este archivo en el mismo Pull Request** — no después, no "ya lo digo en el chat del grupo".
+- La pantalla de reglas del cliente (PBI-18, `game/client/ui/reglas/textos_reglas.gd`) resume §8-§10 para los jugadores: objetivo, valor de las cartas y cómo se gana. Si cambia una regla de esas secciones, se cambia también ese resumen en el mismo Pull Request.
 - Antes de pedirle a vuestra IA que implemente una PBI, decidle explícitamente qué sección de este documento es la relevante (por ejemplo: "implementa el endpoint POST /auth/registro según la sección 5 de analisis_funcional.md").
 - Las secciones marcadas con ⚠️ son avisos permanentes para quien programe (p. ej. que Guiñote y Tute no comparten la tabla de valores de cartas), no decisiones pendientes.
 - **Corrección de reglas (23/09/2026):** la fuente usada originalmente para §8 (Guiñote) tenía mal el reparto y la fase de robo; se ha corregido contra el reglamento oficial del torneo aportado por el equipo. Mus (§9) y Tute (§10) no se han tocado en esta revisión — si alguien detecta el mismo tipo de problema en esas secciones, hay que avisar para corregirlas también con una fuente igual de fiable.

@@ -1,26 +1,28 @@
-# Actualizaciones automáticas de dependencias. Dependabot abre PR semanales
-# que pasan por la CI y la revisión como cualquier otra.
+# Actualizaciones automáticas de dependencias. Dependabot abre como mucho una PR
+# al mes por ecosistema, que pasa por la CI y la revisión como cualquier otra.
+#
+# Los saltos de versión grandes (major: express 4 → 5, nodemailer 6 → 10…) no se
+# proponen solos: pueden romper el backend y se deciden en equipo, a mano.
+# Las alertas de seguridad siguen apareciendo en la pestaña Security.
 version: 2
 updates:
-  # Dependencias npm del backend
+  # Dependencias npm del backend: todo lo menor y los parches en una sola PR
   - package-ecosystem: npm
     directory: /backend
     schedule:
-      interval: weekly
-      day: monday
+      interval: monthly
       timezone: Europe/Madrid
-    open-pull-requests-limit: 5
+    open-pull-requests-limit: 2
     commit-message:
       prefix: "chore(deps)"
     labels: ["área: backend", "dependencias"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
-      # Las de desarrollo (ESLint, Prettier, Jest…) en una sola PR
-      desarrollo:
-        dependency-type: development
+      backend:
+        patterns: ["*"]
         update-types: [minor, patch]
-      produccion:
-        dependency-type: production
-        update-types: [patch]
 
   # Acciones de GitHub usadas en los workflows
   - package-ecosystem: github-actions
@@ -28,9 +30,13 @@ updates:
     schedule:
       interval: monthly
       timezone: Europe/Madrid
+    open-pull-requests-limit: 1
     commit-message:
       prefix: "chore(ci)"
     labels: ["área: ci/devops", "dependencias"]
+    ignore:
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
     groups:
       acciones:
         patterns: ["*"]

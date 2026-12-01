@@ -35,7 +35,7 @@ La pila del producto tiene 9 PBI (talla y prioridad según la Práctica 1). Cada
 | PBI-04 — Partida completa de Mus | Media | ✅ Motor de reglas completo (2 o 4 jugadores), registrado y jugable desde el cliente en la mesa común (PBI-12) |
 | PBI-05 — Partida completa de Tute | Media | ✅ Motor de reglas (2 jugadores y 4 por parejas), registrado y jugable desde el cliente en la mesa común (PBI-12) |
 | PBI-06 — Historial y estadísticas | Media | ✅ Historial de partidas y estadísticas (totales, por juego, rachas y últimos resultados) en el backend y en una pantalla del cliente que se abre desde el lobby; público por defecto, cada jugador puede hacerlo privado |
-| PBI-07 — Ranking de jugadores | Baja | ⏳ Pendiente (la ruta existe y responde `501`) |
+| PBI-07 — Ranking de jugadores | Baja | ✅ Ranking global y por juego: cada partida ganada suma 1, perdida 0 y abandonada −1 (si abandona tu compañero, 0); los empates comparten puesto. Se abre desde el botón *Ranking* del lobby |
 | PBI-08 — Chat en partida | Baja | ✅ Chat de la mesa, aislado por sala y por su propio canal de ENet, con nombre y color de cada jugador; se conserva al reconectarse y tras la partida hasta que todos vuelven al lobby. Revelar cartas por el chat se puede denunciar: pausa la partida y, si se admite, gana la parte perjudicada por renuncio |
 | PBI-09 — Moderación de salas | Baja | ✅ En la sala de espera el creador ve quién está sentado, puede expulsar a cualquiera antes de empezar (su plaza queda libre) y arranca la partida con EMPEZAR |
 | PBI-12 — Unificación de los tres juegos bajo un mismo estilo visual | Alta | ✅ Guiñote, Tute y Mus, 1 contra 1 y por parejas, en la misma mesa (`game/client/ui/mesa/`) contra el servidor de partida |

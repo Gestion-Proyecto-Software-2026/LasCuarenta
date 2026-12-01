@@ -39,8 +39,30 @@ describe("rankingService.obtenerRanking", () => {
     expect(sql).toMatch(/FROM partida_jugadores/);
     // Las partidas contra la máquina no cuentan para el ranking (PBI-20).
     expect(sql).toMatch(/contra_maquina/);
-    expect(sql).toMatch(/SUM\(pj\.puntos_obtenidos\)/);
     expect(sql).toMatch(/ORDER BY puntos_totales DESC/);
+  });
+
+  it("puntúa por partidas y no por tantos: +1 gana, 0 pierde, -1 abandona, 0 si abandona el compañero", async () => {
+    await rankingService.obtenerRanking();
+
+    const [sql] = pool.query.mock.calls[0];
+    expect(sql).not.toMatch(/puntos_obtenidos/);
+    expect(sql).toMatch(/WHEN x\.abandono THEN -1/);
+    expect(sql).toMatch(/WHEN x\.gano AND NOT x\.abandono_companero THEN 1/);
+    expect(sql).toMatch(/ELSE 0/);
+    // El compañero es otro jugador de la misma partida y del mismo equipo.
+    expect(sql).toMatch(/c\.equipo = pj\.equipo/);
+    expect(sql).toMatch(/c\.usuario_id <> pj\.usuario_id AND c\.abandono/);
+    // Los empatados a puntos comparten posición (1, 1, 3).
+    expect(sql).toMatch(/RANK\(\) OVER \(ORDER BY SUM\(/);
+    for (const campo of [
+      "partidas_jugadas",
+      "partidas_ganadas",
+      "partidas_perdidas",
+      "partidas_abandonadas",
+    ]) {
+      expect(sql).toContain(`AS ${campo}`);
+    }
   });
 
   it("sin juego agrega todos los juegos", async () => {

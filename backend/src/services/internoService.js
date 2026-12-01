@@ -269,8 +269,8 @@ async function registrarPartida(body) {
       const gano = !abandono && jugador.equipo === resultado.equipo_ganador;
       const puntos = abandono ? 0 : (puntosPorEquipo[jugador.equipo] ?? 0);
       await cliente.query(
-        `INSERT INTO partida_jugadores (partida_id, usuario_id, equipo, posicion, puntos_obtenidos, gano)
-         VALUES ($1, $2, $3, $4, $5, $6)`,
+        `INSERT INTO partida_jugadores (partida_id, usuario_id, equipo, posicion, puntos_obtenidos, gano, abandono)
+         VALUES ($1, $2, $3, $4, $5, $6, $7)`,
         [
           partidaId,
           jugador.usuario_id,
@@ -278,6 +278,7 @@ async function registrarPartida(body) {
           jugador.posicion,
           puntos,
           gano,
+          abandono,
         ],
       );
     }

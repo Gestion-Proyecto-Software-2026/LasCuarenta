@@ -165,7 +165,7 @@ describe("internoService.registrarPartida", () => {
 
     const insertsJugador = insertsDeJugador();
     expect(insertsJugador).toHaveLength(2);
-    // [partida_id, usuario_id, equipo, posicion, puntos_obtenidos, gano]
+    // [partida_id, usuario_id, equipo, posicion, puntos_obtenidos, gano, abandono]
     expect(insertsJugador[0][1]).toEqual([
       PARTIDA_ID,
       USUARIO_ID,
@@ -173,6 +173,7 @@ describe("internoService.registrarPartida", () => {
       0,
       101,
       true,
+      false,
     ]);
     expect(insertsJugador[1][1]).toEqual([
       PARTIDA_ID,
@@ -180,6 +181,7 @@ describe("internoService.registrarPartida", () => {
       1,
       1,
       54,
+      false,
       false,
     ]);
     expect(cliente.release).toHaveBeenCalledTimes(1);
@@ -202,13 +204,22 @@ describe("internoService.registrarPartida", () => {
 
     const insertsJugador = insertsDeJugador();
     expect(insertsJugador[0][0]).toContain("posicion");
-    expect(insertsJugador[0][1]).toEqual([PARTIDA_ID, OTRO_ID, 1, 3, 2, true]);
+    expect(insertsJugador[0][1]).toEqual([
+      PARTIDA_ID,
+      OTRO_ID,
+      1,
+      3,
+      2,
+      true,
+      false,
+    ]);
     expect(insertsJugador[1][1]).toEqual([
       PARTIDA_ID,
       USUARIO_ID,
       0,
       2,
       1,
+      false,
       false,
     ]);
   });
@@ -765,9 +776,9 @@ describe("internoService.registrarPartida con abandonos (PBI-17)", () => {
     });
 
     const [uno, dos] = filasInsertadas();
-    // [partida, usuario, equipo, posicion, puntos, gano]
-    expect(uno.slice(1)).toEqual([A, 0, 0, 0, false]);
-    expect(dos.slice(1)).toEqual([B, 1, 1, 54, false]);
+    // [partida, usuario, equipo, posicion, puntos, gano, abandono]
+    expect(uno.slice(1)).toEqual([A, 0, 0, 0, false, true]);
+    expect(dos.slice(1)).toEqual([B, 1, 1, 54, false, false]);
   });
 
   it("acepta la causa abandono", async () => {

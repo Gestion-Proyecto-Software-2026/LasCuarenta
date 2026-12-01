@@ -624,13 +624,16 @@ paths:
   /ranking:
     get:
       tags: [Historial y ranking]
-      summary: Ranking agregado por juego
+      summary: Ranking global o por juego
       description: >
-        Clasificación pública (sin token). PBI-07. Se calcula agregando
-        `partida_jugadores` (sin tabla propia): `puntos_totales` es la suma de
-        `puntos_obtenidos`. Orden: `puntos_totales` desc, luego `partidas_ganadas`
-        desc y `nombre_visible` asc. `posicion` usa RANK() sobre los puntos, así que
-        los empates a puntos comparten puesto. Sin `juego` agrega todos los juegos.
+        Clasificación pública (sin token). PBI-07. Sin `juego`, el ranking global
+        (los tres juegos); con él, el de ese juego. Se calcula agregando
+        `partida_jugadores` (sin tabla propia) y puntúa partidas, no tantos: cada
+        partida ganada suma 1, perdida 0 y abandonada −1; si abandona tu compañero,
+        0 aunque la pareja gane. Las partidas contra la máquina no cuentan. Orden:
+        `puntos_totales` desc, luego `partidas_ganadas` desc y `nombre_visible` asc.
+        `posicion` usa RANK() solo sobre los puntos, así que los empatados a puntos
+        comparten puesto y el siguiente se salta (1, 1, 3).
       security: []
       parameters:
         - name: juego
@@ -1268,9 +1271,14 @@ components:
           type: string
         puntos_totales:
           type: integer
+          description: Suma de +1 por partida ganada, 0 por perdida y −1 por abandonada (puede ser negativa)
         partidas_jugadas:
           type: integer
         partidas_ganadas:
+          type: integer
+        partidas_perdidas:
+          type: integer
+        partidas_abandonadas:
           type: integer
         posicion:
           type: integer

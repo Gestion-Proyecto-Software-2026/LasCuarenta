@@ -1,17 +1,20 @@
 extends Control
-## Ranking público de jugadores (PBI-07): puntos acumulados por juego, tal como
-## los devuelve GET /api/ranking (docs/analisis_funcional_app.md §5). El orden
-## lo decide el backend; aquí solo se pinta.
+## Ranking público de jugadores (PBI-07): el global (los tres juegos) y el de
+## cada juego, tal como los devuelve GET /api/ranking
+## (docs/analisis_funcional_app.md §5). Cada partida da +1 si se gana, 0 si se
+## pierde y -1 si se abandona (0 si la abandona el compañero). El orden y los
+## puntos los decide el backend; aquí solo se pinta.
 
 const ESCENA_LOBBY := "res://client/ui/lobby/lobby.tscn"
 const ESCENA_LOGIN := "res://client/ui/login/login.tscn"
 
-## [texto visible, valor de ?juego=] — "" es "todos los juegos".
-const FILTROS := [["Guiñote", "guinote"], ["Mus", "mus"], ["Todos los juegos", ""]]
+## [texto visible, valor de ?juego=] — "" es el ranking global (todos los juegos).
+const FILTROS := [["Global", ""], ["Guiñote", "guinote"], ["Mus", "mus"], ["Tute", "tute"]]
 
 const COLOR_TEXTO := Color(0.106, 0.086, 0.071, 1)
 const COLOR_PROPIO := Color(0.643, 0.11, 0.122, 1)
-const ANCHOS_COLUMNA := [48, 0, 80, 80, 80]
+## #, jugador, partidas, ganadas, abandonos y puntos (como la cabecera de la escena).
+const ANCHOS_COLUMNA := [48, 0, 80, 80, 90, 80]
 
 @onready var selector_juego: OptionButton = %SelectorJuego
 @onready var etiqueta_error: Label = %EtiquetaError
@@ -67,6 +70,7 @@ func _pintar(entradas: Array) -> void:
 			str(entrada.get("nombre_visible", "")),
 			"%d" % int(entrada.get("partidas_jugadas", 0)),
 			"%d" % int(entrada.get("partidas_ganadas", 0)),
+			"%d" % int(entrada.get("partidas_abandonadas", 0)),
 			"%d" % int(entrada.get("puntos_totales", 0)),
 		], propia))
 

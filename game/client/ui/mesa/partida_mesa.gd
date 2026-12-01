@@ -22,7 +22,9 @@ const Textos := preload("res://client/ui/mesa/textos_mesa.gd")
 const CuentaAtras := preload("res://client/ui/mesa/cuenta_atras.gd")
 const ChatMesa := preload("res://client/ui/mesa/chat_mesa.gd")
 const SonidosMesa := preload("res://client/ui/mesa/sonidos_mesa.gd")
+const PanelUltimaBaza := preload("res://client/ui/mesa/panel_ultima_baza.gd")
 const PanelAjustes := preload("res://client/ui/ajustes/panel_ajustes.gd")
+const PanelReglas := preload("res://client/ui/reglas/panel_reglas.gd")
 const ANUNCIO_PAUSA := "Partida en pausa: denuncia en el chat"
 
 ## En el Mus, al acabar cada mano se enseñan las cartas este tiempo (por pausa_baza).
@@ -45,10 +47,18 @@ var autojugar := false
 var tapete: Control
 ## Tiempo límite para decidir (PBI-14): cuánto le queda a quien tiene que jugar.
 var cuenta_atras: Label
+## "Última baza" (PBI-19; "Última mano" en el Mus), abajo a la derecha. Está
+## desactivado mientras no hay baza anterior.
+var boton_ultima_baza: Button
+## El diálogo que la enseña; se crea la primera vez que se abre.
+var panel_ultima_baza: AcceptDialog
 ## Chat de la mesa (PBI-08), abajo a la izquierda.
 var chat: Control
 ## Ajustes del cliente (PBI-21); se crea la primera vez que se abre.
 var panel_ajustes: AcceptDialog
+## Reglas de los juegos (PBI-18), con el botón "?"; se crea la primera vez que se abre.
+var panel_reglas: AcceptDialog
+var boton_reglas: Button
 
 var _boton_lobby: Button
 var _boton_abandonar: Button
@@ -83,8 +93,10 @@ func _ready() -> void:
 	add_child(tapete)
 	tapete.jugada_solicitada.connect(_on_jugada_solicitada)
 	_crear_cuenta_atras()
+	_crear_boton_ultima_baza()
 	_crear_boton_lobby()
 	_crear_boton_abandonar()
+	_crear_boton_reglas()
 	_crear_chat()
 
 	red.estado_actualizado.connect(_on_estado_recibido)
@@ -136,6 +148,37 @@ func _crear_cuenta_atras() -> void:
 	add_child(cuenta_atras)
 
 
+func _crear_boton_ultima_baza() -> void:
+	var juego := juego_de_mesa(red.config.get("juego", ""), red.config.get("jugadores", []).size())
+	boton_ultima_baza = Button.new()
+	boton_ultima_baza.name = "BotonUltimaBaza"
+	boton_ultima_baza.text = PanelUltimaBaza.titulo(juego)
+	boton_ultima_baza.tooltip_text = "Ver las cartas de la baza anterior y quién la ganó" 		if juego != "mus" else "Ver las cartas y los cobros de la mano anterior"
+	boton_ultima_baza.custom_minimum_size = Vector2(150, 34)
+	boton_ultima_baza.add_theme_font_size_override("font_size", 16)
+	boton_ultima_baza.disabled = true
+	boton_ultima_baza.z_index = 200
+	var ventana := tapete.get_viewport_rect().size
+	boton_ultima_baza.position = Vector2(ventana.x - 170.0, ventana.y - 48.0)
+	boton_ultima_baza.pressed.connect(abrir_ultima_baza)
+	add_child(boton_ultima_baza)
+
+
+## Enseña la baza (o en el Mus, la mano) anterior a la que está en la mesa.
+func abrir_ultima_baza() -> void:
+	if not PanelUltimaBaza.hay_ultima(_juego, _estado_en_mesa):
+		return
+	if panel_ultima_baza == null:
+		panel_ultima_baza = PanelUltimaBaza.new()
+		panel_ultima_baza.name = "PanelUltimaBaza"
+		add_child(panel_ultima_baza)
+	panel_ultima_baza.mostrar(_juego, _estado_en_mesa, _nombres)
+
+
+func _actualizar_boton_ultima_baza() -> void:
+	boton_ultima_baza.disabled = not PanelUltimaBaza.hay_ultima(_juego, _estado_en_mesa)
+
+
 func _crear_chat() -> void:
 	chat = ChatMesa.new()
 	chat.name = "Chat"
@@ -153,6 +196,42 @@ func abrir_ajustes() -> void:
 		panel_ajustes.ajustes = ajustes
 		add_child(panel_ajustes)
 	panel_ajustes.popup_centered()
+
+
+## "?" arriba a la derecha, junto a "Abandonar": abre las reglas encima de la
+## mesa. No es otra escena, así que la conexión, el estado de la mesa y la
+## cuenta atrás siguen mientras se leen.
+func _crear_boton_reglas() -> void:
+	boton_reglas = Button.new()
+	boton_reglas.name = "BotonReglas"
+	boton_reglas.text = "?"
+	boton_reglas.tooltip_text = "Reglas del juego"
+	boton_reglas.custom_minimum_size = Vector2(34, 34)
+	boton_reglas.add_theme_font_size_override("font_size", 18)
+	boton_reglas.z_index = 200
+	_colocar_boton_reglas(_boton_abandonar.position.x)
+	boton_reglas.pressed.connect(abrir_reglas)
+	add_child(boton_reglas)
+
+
+## Pone el "?" a la izquierda del botón que empieza en [param x].
+func _colocar_boton_reglas(x: float) -> void:
+	boton_reglas.position = Vector2(x - boton_reglas.custom_minimum_size.x - 8.0, 8.0)
+
+
+func abrir_reglas() -> void:
+	if panel_reglas == null:
+		panel_reglas = PanelReglas.new()
+		panel_reglas.name = "PanelReglas"
+		add_child(panel_reglas)
+	panel_reglas.mostrar(_juego_para_reglas(), not _terminada)
+
+
+## El juego de esta mesa, aunque aún no haya llegado el primer estado.
+func _juego_para_reglas() -> String:
+	if not _juego.is_empty():
+		return _juego
+	return juego_de_mesa(red.config.get("juego", ""), red.config.get("jugadores", []).size())
 
 
 func _crear_boton_lobby() -> void:
@@ -306,6 +385,7 @@ func _mostrar_estado(estado: Dictionary) -> void:
 			return
 	tapete.actualizar_vista(estado, _jugadas_de(estado))
 	_estado_en_mesa = estado
+	_actualizar_boton_ultima_baza()
 	_sonar(por_sonar, estado)
 
 
@@ -419,6 +499,8 @@ func _terminar(texto: String) -> void:
 	tapete.mostrar_resultado(texto)
 	_boton_lobby.position = Vector2(tapete.get_viewport_rect().size.x - 200.0, 12.0)
 	_boton_lobby.show()
+	# Las reglas se pueden seguir leyendo: el "?" pasa al lado de "Volver al lobby".
+	_colocar_boton_reglas(_boton_lobby.position.x)
 
 
 func _on_boton_lobby_pressed() -> void:
