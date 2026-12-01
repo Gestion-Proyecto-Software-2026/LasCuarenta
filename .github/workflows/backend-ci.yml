@@ -17,16 +17,16 @@ jobs:
       run:
         working-directory: backend
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Comprobar si la PR toca backend/
         id: cambios
-        uses: dorny/paths-filter@v3
+        uses: dorny/paths-filter@v4
         with:
           filters: |
             backend:
               - "backend/**"
               - ".github/workflows/backend-ci.yml"
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         if: steps.cambios.outputs.backend == 'true' || github.event_name == 'push'
         with:
           node-version: 20
