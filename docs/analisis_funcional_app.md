@@ -67,13 +67,13 @@ Estas decisiones ya están tomadas. Si vuestra IA propone algo distinto, corregi
 | `salas` | `id`, `juego` (`guinote`/`mus`/`tute`), `estado` (`esperando`/`en_curso`/`finalizada`), `capacidad` (2 o 4), `creador_id` → `usuarios.id`, `nombre` (1-40 caracteres, por defecto "Sala de Guiñote"), `password_hash` (nullable; bcrypt del SHA-256 que envía el cliente, igual que `usuarios.password_hash`), `fecha_creacion` | |
 | `sala_participantes` | `sala_id`, `usuario_id`, `posicion` (0-3 a 4 jugadores, 0-1 a 2), `equipo` (0/1; con pareja a 4, cada jugador el suyo a 2 — `equipo_de(posicion) = posicion % 2`, igual en Guiñote y Mus) | Tabla puente |
 | `partidas` | `id`, `sala_id` (único), `juego`, `fecha_inicio`, `fecha_fin`, `resultado_json`, `causa` (`completa` por defecto) | Registro histórico de una partida ya terminada. Una sala aloja una sola partida: el índice único sobre `sala_id` impide registrarla dos veces si el servidor de partida reintenta (§5). `fecha_inicio` y `fecha_fin` son las reales, las que manda el servidor de partida. `causa` es por qué terminó (`completa` o `renuncio`); la lista válida la mantiene el backend, no un CHECK |
-| `partida_jugadores` | `partida_id`, `usuario_id`, `posicion` (nullable), `equipo`, `puntos_obtenidos`, `gano` (booleano) | Base para historial (PBI-06) y ranking (PBI-07). `posicion` es el asiento en la mesa (0-3), para listar compañero y rivales en orden; queda vacía en las partidas registradas antes de PBI-06 |
+| `partida_jugadores` | `partida_id`, `usuario_id`, `posicion` (nullable), `equipo`, `puntos_obtenidos`, `gano` (booleano), `abandono` (booleano) | Base para historial (PBI-06) y ranking (PBI-07). `posicion` es el asiento en la mesa (0-3), para listar compañero y rivales en orden; queda vacía en las partidas registradas antes de PBI-06 `abandono` dice si ese jugador abandonó la partida (PBI-17); lo usa el ranking (PBI-07) y se rellenó para las partidas antiguas a partir de `resultado_json.abandonaron` (`007_ranking_abandonos.sql`) |
 
 Índices de PBI-06 (`backend/migrations/005_historial_estadisticas.sql`): `partidas_sala_unica`, único, sobre `partidas(sala_id)`; `idx_partida_jugadores_usuario` sobre `partida_jugadores(usuario_id)` (las partidas de un usuario), e `idx_partidas_fecha_fin` sobre `partidas(fecha_fin DESC)` (el orden del historial).
 
 El **historial y las estadísticas** (PBI-06) salen de `partidas` + `partida_jugadores` cada vez que se piden: no se guardan en una tabla aparte.
 
-El **ranking** (PBI-07) se calcula agregando `partida_jugadores` — no hace falta tabla propia salvo que el rendimiento lo justifique más adelante.
+El **ranking** (PBI-07) se calcula agregando `partida_jugadores` — no hace falta tabla propia salvo que el rendimiento lo justifique más adelante. Puntúa partidas (+1 ganada, 0 perdida, −1 abandonada), no tantos: ver §5.
 
 ---
 
@@ -181,10 +181,21 @@ En el historial, `juego` (opcional: `guinote`, `mus` o `tute`) filtra por juego 
 ### Ranking (PBI-07)
 | Método | Ruta | Respuesta |
 |---|---|---|
-| GET | `/usuarios/:id/historial` | `200 [{ partida_id, juego, fecha, resultado, gano }]` |
-| GET | `/ranking?juego=guinote` | `200 [{ usuario_id, nombre_visible, puntos_totales, partidas_jugadas, partidas_ganadas, posicion }]` |
+| GET | `/ranking` | `200 [{ usuario_id, nombre_visible, puntos_totales, partidas_jugadas, partidas_ganadas, partidas_perdidas, partidas_abandonadas, posicion }]` — ranking global (los tres juegos) |
+| GET | `/ranking?juego=guinote` | Lo mismo, solo con las partidas de ese juego (`guinote`, `mus` o `tute`) |
 
-`/ranking` es **público** (no exige token). `puntos_totales` = suma de `partida_jugadores.puntos_obtenidos` del jugador en ese juego (sin `juego`, en todos). Orden: `puntos_totales` desc, a igualdad más `partidas_ganadas` y luego `nombre_visible`; `posicion` es el `RANK()` por puntos, así que los empatados a puntos comparten puesto (1, 2, 2, 4…). Parámetro opcional `limite` (1-500, 100 por defecto). `400` si `juego` o `limite` no son válidos. En el cliente se abre desde el botón *Ranking* del lobby (`game/client/ui/ranking/`).
+`/ranking` es **público** (no exige token). Se calcula agregando `partida_jugadores` (sin tabla propia), y **puntúa partidas, no tantos**: así el ranking global puede mezclar juegos, que si no el Guiñote, con cientos de tantos por partida, se comería al Mus. Por cada partida, cada jugador suma:
+
+| Situación | Puntos |
+|---|---|
+| Gana | +1 |
+| Pierde | 0 |
+| Abandona la partida (PBI-17, `partida_jugadores.abandono`) | −1 |
+| Su compañero abandona (a 4), gane o pierda la pareja | 0 |
+
+`puntos_totales` es la suma de esos puntos (puede ser negativa). `partidas_ganadas` cuenta las ganadas aunque no sumen (el compañero que gana con la máquina que sustituye a quien abandonó), `partidas_perdidas` las perdidas sin abandonar y `partidas_abandonadas` las que abandonó. Salen todos los que han jugado, también con 0 o con puntos negativos; las partidas contra la máquina no cuentan (PBI-20). Orden: `puntos_totales` desc, a igualdad más `partidas_ganadas` y luego `nombre_visible`; `posicion` es el `RANK()` solo por puntos, así que los empatados a puntos comparten puesto y el siguiente se salta (1, 1, 3…), como pide la HU-038 del backlog. Parámetro opcional `limite` (1-500, 100 por defecto). `400` si `juego` o `limite` no son válidos. En el cliente se abre desde el botón *Ranking* del lobby (`game/client/ui/ranking/`), con un selector Global / Guiñote / Mus / Tute.
+
+*Corrección (PBI-07):* la primera versión sumaba `partida_jugadores.puntos_obtenidos` (los tantos de cada partida), y se ha cambiado por esta puntuación.
 
 ### Interno (solo lo llama el servidor de partida, con secreto compartido servidor-a-servidor, nunca el cliente)
 | Método | Ruta | Cabecera | Body |
