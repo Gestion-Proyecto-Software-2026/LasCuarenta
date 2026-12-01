@@ -1,5 +1,5 @@
 extends Node
-## Doble de ClienteRed para los tests de espera.gd y partida.gd: mismas señales
+## Doble de ClienteRed para los tests de espera.gd y de la mesa (partida_mesa.gd): mismas señales
 ## y funciones, sin ENet de verdad. Cada test dispara las señales a mano para
 ## simular lo que mandaría el servidor.
 
