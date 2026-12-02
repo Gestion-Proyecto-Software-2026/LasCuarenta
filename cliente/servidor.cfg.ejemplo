@@ -1,0 +1,6 @@
+; Solo hace falta para jugar contra OTRO servidor: sin este fichero, el
+; programa usa el servidor en línea.
+; Copia este fichero como "servidor.cfg" (sin .ejemplo) junto al ejecutable y
+; cambia la dirección. Debe empezar por http:// o https:// y acabar en /api.
+[servidor]
+backend_url="http://192.168.1.20:3000/api"

@@ -1,6 +1,16 @@
 # Cartas Online — Guiñote, Mus y Tute
 
-Aplicación de escritorio (Windows y Linux) para jugar online a tres juegos de baraja española: **Guiñote**, **Mus** y **Tute**. Proyecto de la asignatura Gestión de Proyectos Software.
+Aplicación para Windows, Linux y Android para jugar online a tres juegos de baraja española: **Guiñote**, **Mus** y **Tute**. Proyecto de la asignatura Gestión de Proyectos Software.
+
+## Descargar y jugar
+
+1. Entrad en [Releases](https://github.com/Gestion-Proyecto-Software-2026/LasCuarenta/releases) y descargad, de la última versión, el fichero de vuestro sistema:
+   - **Windows:** `cartas-online-windows.exe`. Si Windows avisa de que "protegió su PC", pulsad *Más información* → *Ejecutar de todas formas* (el programa no está firmado).
+   - **Linux:** `cartas-online-linux.x86_64`. Dadle permiso de ejecución (`chmod +x cartas-online-linux.x86_64`) y abridlo.
+   - **Android:** `cartas-online-android.apk`. Abridlo en el móvil y permitid instalar aplicaciones de orígenes desconocidos si lo pide.
+2. Registraos, iniciad sesión y cread o uníos a una sala desde el lobby.
+
+No hace falta Godot ni configurar nada: los ejecutables ya llevan la dirección del servidor en línea. Las instrucciones para quien juega están también en [`cliente/LEEME.txt`](cliente/LEEME.txt), que se publica junto a los ejecutables.
 
 > **Antes de tocar código, leed [`docs/analisis_funcional_app.md`](docs/analisis_funcional_app.md).** Es el contrato compartido del equipo: modelo de datos, API REST, protocolo de red, interfaz de los motores y reglas de cada juego. Si una IA o una persona propone algo distinto, se corrige contra ese documento. Este README resume y enlaza; no lo sustituye.
 
@@ -134,6 +144,7 @@ La fuente es la Definición de Hecho de la Práctica 1:
 │   ├── shared/              Carta, Baraja, CanalRed (un RPC por canal: jugadas y chat) y MensajesRed
 │   ├── tests/               tests GUT: unit/ (refleja la ruta del script) e integration/
 │   └── addons/gut/          framework de testing GUT
+├── cliente/                 LEEME.txt y servidor.cfg.ejemplo, que se publican junto a los ejecutables
 ├── infra/nginx/             proxy inverso con TLS delante del backend
 ├── docs/                    análisis funcional, arquitectura, diagramas
 ├── docker-compose.yml       PostgreSQL + backend para desarrollo
@@ -229,7 +240,14 @@ Al arrancar escribe `Servidor de partida escuchando en UDP 9000 (backend: …, j
 
 1. Abrid `game/project.godot` con el editor de Godot 4.7.2.
 2. **La escena principal (`client/main_client.tscn`) todavía está vacía.** Para probar el cliente, abrid `client/ui/login/login.tscn` y ejecutadla con **F6** (*Ejecutar escena actual*). Desde el login se llega a registro, recuperar contraseña y, tras iniciar sesión, al lobby.
-3. El cliente usa `http://localhost:3000/api` como backend. Para apuntar a otro, definid la variable de entorno `BACKEND_URL` antes de abrir Godot.
+3. Desde el editor, el cliente usa `http://localhost:3000/api` como backend. Para apuntar a otro, definid la variable de entorno `BACKEND_URL` antes de abrir Godot.
+
+**A qué backend se conecta el cliente** (PBI-13, `ClienteApi.resolver_url`), por este orden:
+
+1. La variable de entorno `BACKEND_URL`.
+2. Un `servidor.cfg` junto al ejecutable, con el formato de [`cliente/servidor.cfg.ejemplo`](cliente/servidor.cfg.ejemplo). Sirve para jugar contra otro servidor sin recompilar.
+3. Solo en los ejecutables exportados: [`game/servidor.cfg`](game/servidor.cfg), que va dentro con la dirección del servidor en línea.
+4. Si no hay ninguno, `http://localhost:3000/api`. Por eso el editor y los tests siguen yendo al backend local aunque el proyecto lleve `game/servidor.cfg`.
 
 Para probar con varios jugadores, abrid varias instancias del cliente: en el editor, menú *Depurar → Personalizar instancias de ejecución…* (*Debug → Customize Run Instances…*). Usad una cuenta distinta en cada una.
 
@@ -283,7 +301,7 @@ Para volver a los valores por defecto, basta con borrar ese fichero. Si falta o 
 
 | Variable | Obligatoria | Para qué |
 |---|---|---|
-| `BACKEND_URL` | No | Por defecto `http://localhost:3000/api` |
+| `BACKEND_URL` | No | Por defecto `http://localhost:3000/api` en el editor; los ejecutables exportados usan el servidor en línea ([sección 5.3](#53-cliente)) |
 
 ⚠️ Los valores de ejemplo son solo para desarrollo. Si `JWT_SECRET` o `INTERNAL_API_SECRET` se filtran desde cualquiera de los dos procesos, hay que cambiarlos en los dos.
 
@@ -396,7 +414,7 @@ Workflows de `.github/workflows/`:
 |---|---|---|
 | `Backend CI` (`backend-ci.yml`, check `backend`) | Todas las PR (si no tocan `backend/` sale en verde sin ejecutar nada) y push a `main` que tocan `backend/` | `npm ci`, `npm run lint`, `npm run format:check`, `npm test` con Node 20 |
 | `Godot CI` (`godot-ci.yml`, check `godot`) | Todas las PR (si no tocan `game/` sale en verde sin ejecutar nada) y push a `main` que tocan `game/` | Todos los tests GUT en headless con Godot 4.7.2 |
-| `Build and release client` (`godot-release.yml`) | Al subir un tag `v*` | Exporta el cliente para Windows y Linux y publica una GitHub Release con los ejecutables |
+| `Build and release client` (`godot-release.yml`) | Al subir un tag `v*`; también en las PR que tocan la exportación o el cliente, y a mano (*Run workflow*) | Exporta el cliente para Windows, Linux y Android, comprueba que no lleva tests, GUT ni el servidor de partida y deja los ejecutables como artefacto. Con un tag, además publica una GitHub Release con ellos y con `cliente/LEEME.txt` |
 
 **Publicar una versión del cliente.** Las versiones no tienen rama propia: salen de un tag sobre `main`.
 
@@ -406,13 +424,19 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-Los presets de exportación están en `game/export_presets.cfg`: `Windows Desktop` → `build/cartas-online-windows.exe` y `Linux` → `build/cartas-online-linux.x86_64`. Para exportar en local hacen falta las plantillas de exportación de Godot 4.7.2:
+Los presets de exportación están en `game/export_presets.cfg`: `Windows Desktop` → `build/cartas-online-windows.exe`, `Linux` → `build/cartas-online-linux.x86_64` y `Android` → `build/cartas-online-android.apk`. Windows y Linux salen en un único fichero (el `.pck` va dentro). Ninguno incluye `server/`, `tests/` ni GUT, y todos incluyen `game/servidor.cfg`. Para exportar en local hacen falta las plantillas de exportación de Godot 4.7.2:
 
 ```bash
 cd game
-godot --headless --export-release "Windows Desktop" ../build/cartas-online-windows.exe
-godot --headless --export-release "Linux" ../build/cartas-online-linux.x86_64
+godot --headless --path . --import
+godot --headless --path . --export-release "Windows Desktop" ../build/cartas-online-windows.exe
+godot --headless --path . --export-release "Linux" ../build/cartas-online-linux.x86_64
+godot --headless --path . --export-debug "Android" ../build/cartas-online-android.apk
 ```
+
+Para Android hacen falta además el SDK de Android, un JDK 17 y un keystore de depuración, configurados en el editor (*Editor → Configuración del editor → Exportar → Android*) o con las variables `GODOT_ANDROID_KEYSTORE_DEBUG_PATH`, `GODOT_ANDROID_KEYSTORE_DEBUG_USER` y `GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD`. El APK va firmado con ese keystore de depuración: se instala a mano, pero no vale para Google Play.
+
+**Cambiar el servidor en línea.** Se cambia `backend_url` en `game/servidor.cfg` y se publica una versión nueva. El backend de ese servidor tiene que entregar en `GAME_SERVER_ADDRESS` la dirección pública del servidor de partida (con el puerto UDP abierto), no `localhost:9000`.
 
 ---
 
@@ -451,4 +475,5 @@ Según [`infra/nginx/nginx.conf`](infra/nginx/nginx.conf) y [`docs/arquitectura.
 
 ### Créditos
 
+- **Icono de la aplicación** (`game/icon.png`): el as de oros de la baraja del juego sobre una tela de cachirulo dibujada con código. Detalle en [`game/client/assets/CREDITOS.md`](game/client/assets/CREDITOS.md).
 - **Sonidos** ([`game/client/assets/sonidos/`](game/client/assets/sonidos/)): de [Kenney](https://kenney.nl), con licencia [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/) (dominio público). La fuente de cada fichero está en [`CREDITOS.md`](game/client/assets/sonidos/CREDITOS.md). Un sonido nuevo debe tener licencia libre y añadir allí su fila.

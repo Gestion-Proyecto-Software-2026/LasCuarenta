@@ -10,7 +10,7 @@ Este documento describe **cómo se despliegan y comunican las piezas** del siste
 
 Tres piezas con responsabilidades separadas: un cliente que solo pinta, un backend transaccional, y un servidor de partida que es la única autoridad sobre el estado de una partida en curso.
 
-- **Cliente** — proyecto Godot (GDScript) exportado a ejecutable nativo (Windows/Linux). Solo presentación e input; nunca decide si una jugada es válida.
+- **Cliente** — proyecto Godot (GDScript) exportado a ejecutable nativo (Windows/Linux) y a APK de Android. Solo presentación e input; nunca decide si una jugada es válida.
 - **Backend REST** (Node.js + Express + PostgreSQL) — todo lo transaccional: cuentas, lobby/salas, historial, ranking. Sin conocimiento de las reglas de los juegos.
 - **Servidor de partida** (Godot headless, GDScript) — autoridad única sobre el estado de una partida. Aloja el motor de reglas (`MotorDeJuego`, ver `analisis_funcional_app.md` §7) y no persiste nada por sí mismo: notifica el resultado final al backend.
 
@@ -77,7 +77,7 @@ En `game/client/ui/mesa/`, `animaciones_mesa.gd` (PBI-22) anima la mesa: lo crea
 
 | Componente | Tecnología | Notas |
 |---|---|---|
-| Cliente | Godot 4.7, GDScript | Exportado a ejecutable Windows/Linux, no a Web |
+| Cliente | Godot 4.7, GDScript | Exportado a ejecutable Windows/Linux y APK de Android (PBI-13), no a Web. Los ejecutables llevan `game/servidor.cfg` con la dirección del servidor en línea |
 | Red cliente ↔ servidor de partida | `ENetMultiplayerPeer` sobre UDP | Sin TLS en este canal (ver §5) |
 | Servidor de partida | Godot 4.7 headless, GDScript | `godot --headless --path game res://server/main_server.tscn`, puerto 9000 (`-- --puerto=N` para cambiarlo). Lee del entorno `JWT_SECRET` y `INTERNAL_API_SECRET` (obligatorios) y `BACKEND_URL` (opcional) |
 | Backend | Node.js + Express | `backend/src/app.js` |
