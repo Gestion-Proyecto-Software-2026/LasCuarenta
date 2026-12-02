@@ -1,0 +1,80 @@
+name: Deploy to production
+
+# Solo con tags v* (los mismos que publican el cliente en godot-release.yml).
+# Las PR y los push a main NO despliegan: para eso están backend-ci y godot-ci.
+#
+# Pasa los tests del backend y, si salen en verde, sube el código del tag al
+# servidor y lanza infra/deploy/deploy.sh, que actualiza los paquetes del
+# sistema, reconstruye las imágenes, aplica migraciones y relanza todo
+# (BD, backend, servidor de partida y nginx). README §12.
+#
+# Secretos del repositorio (Settings → Secrets and variables → Actions):
+#   DEPLOY_HOST         IP o nombre del servidor
+#   DEPLOY_USER         usuario SSH (opc)
+#   DEPLOY_SSH_KEY      clave privada SSH, solo para el despliegue
+#   DEPLOY_KNOWN_HOSTS  salida de `ssh-keyscan <host>` (huella del servidor)
+on:
+  push:
+    tags: ["v*"]
+
+# Dos tags seguidos no se pisan: el segundo espera a que acabe el primero.
+concurrency:
+  group: deploy-produccion
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: tests del backend
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 20
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+
+  deploy:
+    name: desplegar en el servidor
+    needs: test
+    runs-on: ubuntu-latest
+    environment:
+      name: produccion
+    env:
+      VERSION: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Empaquetar el código del tag
+        run: git archive --format=tar.gz -o "release-$VERSION.tgz" HEAD
+
+      - name: Configurar SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+
+      - name: Subir y desplegar
+        env:
+          DESTINO: ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }}
+        run: |
+          ssh_opts=(-i ~/.ssh/deploy_key -o StrictHostKeyChecking=yes -o ServerAliveInterval=30)
+          scp "${ssh_opts[@]}" "release-$VERSION.tgz" infra/deploy/deploy.sh "$DESTINO:/tmp/"
+          ssh "${ssh_opts[@]}" "$DESTINO" \
+            "bash /tmp/deploy.sh '$VERSION' '/tmp/release-$VERSION.tgz' && rm -f /tmp/deploy.sh"
+
+      - name: Borrar la clave
+        if: always()
+        run: rm -f ~/.ssh/deploy_key
