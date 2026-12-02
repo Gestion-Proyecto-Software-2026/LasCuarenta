@@ -6,6 +6,12 @@ extends Node
 ## Contrato completo en docs/analisis_funcional_app.md §5.
 
 const URL_BASE_POR_DEFECTO := "http://localhost:3000/api"
+## Fichero con la dirección del servidor (PBI-13). Puede ir junto al ejecutable,
+## para apuntar a otro servidor sin recompilar, y va siempre dentro del
+## ejecutable exportado (res://servidor.cfg) con la del servidor en línea, para
+## que quien juega no tenga que configurar nada.
+const ARCHIVO_CONFIG := "servidor.cfg"
+const CONFIG_INCLUIDA := "res://servidor.cfg"
 const TIEMPO_MAXIMO_S := 10.0
 
 var url_base: String
@@ -14,9 +20,43 @@ var usuario: Dictionary = {}
 
 
 func _ready() -> void:
-	url_base = OS.get_environment("BACKEND_URL")
-	if url_base.is_empty():
-		url_base = URL_BASE_POR_DEFECTO
+	url_base = resolver_url(OS.get_environment("BACKEND_URL"),
+		OS.get_executable_path().get_base_dir().path_join(ARCHIVO_CONFIG),
+		not OS.has_feature("editor"), CONFIG_INCLUIDA)
+	# Para saber a qué servidor intenta conectarse (útil al dar soporte).
+	print("Backend: ", url_base)
+
+
+## Dirección del backend, por este orden: la variable de entorno
+## [param entorno] (BACKEND_URL), el servidor.cfg de [param junto_al_ejecutable]
+## y, solo en el ejecutable exportado ([param exportado]), el que va dentro
+## ([param incluida]). Si no hay ninguno, localhost: así el editor y los tests
+## siguen usando el servidor local aunque el proyecto lleve res://servidor.cfg.
+static func resolver_url(entorno: String, junto_al_ejecutable: String, exportado: bool, incluida: String) -> String:
+	if not entorno.strip_edges().is_empty():
+		return entorno.strip_edges().rstrip("/")
+	var url := url_desde_config(junto_al_ejecutable)
+	if url.is_empty() and exportado:
+		url = url_desde_config(incluida)
+	return url if not url.is_empty() else URL_BASE_POR_DEFECTO
+
+
+## Lee [code]backend_url[/code] de la sección [code][servidor][/code] de un
+## fichero de configuración. Devuelve "" si el fichero no existe o la dirección
+## no es válida (debe empezar por http:// o https://).
+static func url_desde_config(ruta: String) -> String:
+	if ruta.is_empty() or not FileAccess.file_exists(ruta):
+		return ""
+	var config := ConfigFile.new()
+	if config.load(ruta) != OK:
+		return ""
+	var url := str(config.get_value("servidor", "backend_url", "")).strip_edges()
+	if url.is_empty():
+		return ""
+	if not (url.begins_with("http://") or url.begins_with("https://")):
+		push_warning("%s: backend_url debe empezar por http:// o https:// (era '%s'); se ignora" % [ruta, url])
+		return ""
+	return url.rstrip("/")
 
 
 func esta_autenticado() -> bool:

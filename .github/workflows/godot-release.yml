@@ -1,11 +1,29 @@
 name: Build and release client
 
-# Se dispara al crear un tag (p. ej. v0.1.0). Requiere tener
-# configurados los export presets (game/export_presets.cfg) y,
-# para firmar en Windows, los secretos correspondientes.
+# Exporta el cliente para Windows, Linux y Android (PBI-13).
+#  - Al subir un tag (p. ej. v1.0.0): además publica una GitHub Release con los ejecutables.
+#  - En una PR que toque la exportación, o a mano desde la pestaña Actions
+#    ("Run workflow"): solo exporta y comprueba el resultado; los ejecutables
+#    quedan como artefacto de la ejecución, para probarlos sin publicar nada.
+# Los ejecutables llevan dentro game/servidor.cfg, con la dirección del servidor
+# en línea: quien juega no tiene que configurar nada.
 on:
   push:
     tags: ["v*"]
+  pull_request:
+    paths:
+      - "game/export_presets.cfg"
+      - "game/servidor.cfg"
+      - "game/icon.png"
+      - "game/client/**"
+      - "game/shared/**"
+      - "game/project.godot"
+      - "cliente/**"
+      - ".github/workflows/godot-release.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: write # solo lo usa el paso que publica la Release
 
 jobs:
   build:
@@ -20,17 +38,80 @@ jobs:
           use-dotnet: false
           # Sin las plantillas de exportación, --export-release falla.
           include-templates: true
-      # Godot no crea la carpeta de destino: sin ella falla con
-      # "The given export path doesn't exist".
+      # Android: Godot toma el SDK de ANDROID_HOME (ya instalado en el runner) y
+      # el JDK de JAVA_HOME. Firma el APK con un keystore de depuración creado
+      # aquí: sirve para instalarlo a mano, no para publicarlo en Google Play.
+      - name: Setup Java 17 (Android)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - name: Keystore de depuración (Android)
+        run: |
+          keytool -genkeypair -v -keystore "$RUNNER_TEMP/debug.keystore" \
+            -alias androiddebugkey -storepass android -keypass android \
+            -keyalg RSA -keysize 2048 -validity 10000 \
+            -dname "CN=Android Debug,O=Android,C=ES"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PATH=$RUNNER_TEMP/debug.keystore" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_USER=androiddebugkey" >> "$GITHUB_ENV"
+          echo "GODOT_ANDROID_KEYSTORE_DEBUG_PASSWORD=android" >> "$GITHUB_ENV"
+      # Sin importar antes, no existe la caché de clases y la exportación sale rota.
+      - name: Importar el proyecto
+        working-directory: game
+        run: godot --headless --path . --import
+      # Godot no crea la carpeta de salida: en una máquina limpia no existe.
       - name: Crear la carpeta de salida
         run: mkdir -p build
       - name: Export Windows build
         working-directory: game
-        run: godot --headless --export-release "Windows Desktop" ../build/cartas-online-windows.exe
+        run: godot --headless --path . --export-release "Windows Desktop" ../build/cartas-online-windows.exe
       - name: Export Linux build
         working-directory: game
-        run: godot --headless --export-release "Linux" ../build/cartas-online-linux.x86_64
+        run: godot --headless --path . --export-release "Linux" ../build/cartas-online-linux.x86_64
+      - name: Export Android build
+        working-directory: game
+        run: |
+          godot --headless --path . --export-debug "Android" ../build/cartas-online-android.apk
+          rm -f ../build/*.idsig
+      - name: Comprobar los ejecutables
+        shell: bash
+        run: |
+          ls -l build
+          for f in build/cartas-online-windows.exe build/cartas-online-linux.x86_64; do
+            test -s "$f" || { echo "::error::$f no existe o está vacío"; exit 1; }
+            # El cliente no debe llevar ni los tests, ni GUT, ni el servidor de partida.
+            for prohibido in "res://tests/" "res://server/"; do
+              if grep -aq "$prohibido" "$f"; then
+                echo "::error::$f contiene $prohibido"
+                exit 1
+              fi
+            done
+            # De GUT solo puede quedar la línea de project.godot que activa el plugin
+            # en el editor (res://addons/gut/plugin.cfg), nunca sus ficheros.
+            if grep -a -o "res://addons/gut[^[:cntrl:]]*" "$f" | grep -v "res://addons/gut/plugin.cfg" | grep -q .; then
+              echo "::error::$f contiene ficheros de GUT"
+              exit 1
+            fi
+            # Y sí la pantalla de inicio y la dirección del servidor en línea.
+            grep -aq "res://client/ui/login/login" "$f" || { echo "::error::$f no contiene la pantalla de login"; exit 1; }
+            grep -aq "backend_url" "$f" || { echo "::error::$f no contiene servidor.cfg"; exit 1; }
+          done
+          apk=build/cartas-online-android.apk
+          test -s "$apk" || { echo "::error::$apk no existe o está vacío"; exit 1; }
+          if unzip -l "$apk" | grep -Eq "assets/(tests|server|addons/gut)/"; then
+            echo "::error::$apk contiene tests, el servidor o GUT"
+            exit 1
+          fi
+          unzip -l "$apk" | grep -q "assets/servidor.cfg" || { echo "::error::$apk no contiene servidor.cfg"; exit 1; }
+      - name: Añadir las instrucciones para quien juega
+        run: cp cliente/LEEME.txt cliente/servidor.cfg.ejemplo build/
+      - name: Guardar los ejecutables como artefacto
+        uses: actions/upload-artifact@v4
+        with:
+          name: cartas-online
+          path: build/*
       - name: Publish GitHub Release
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
           files: build/*
