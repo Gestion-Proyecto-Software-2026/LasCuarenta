@@ -1,0 +1,48 @@
+CARTAS ONLINE - Guiñote, Mus y Tute
+===================================
+
+No hace falta instalar Godot ni configurar nada: el programa ya sabe a qué
+servidor conectarse.
+
+Windows
+-------
+1. Descarga cartas-online-windows.exe y ponlo en una carpeta cualquiera.
+2. Haz doble clic en él.
+   Si Windows muestra "Windows protegió su PC", pulsa "Más información" y luego
+   "Ejecutar de todas formas". Sale porque el programa no está firmado, no
+   porque sea peligroso.
+
+Linux
+-----
+1. Descarga cartas-online-linux.x86_64.
+2. Dale permiso de ejecución y ábrelo:
+     chmod +x cartas-online-linux.x86_64
+     ./cartas-online-linux.x86_64
+
+Android
+-------
+1. Descarga cartas-online-android.apk en el móvil y ábrelo.
+2. Si el móvil lo pide, permite instalar aplicaciones de "orígenes
+   desconocidos" (o "fuentes desconocidas") para el navegador o el gestor de
+   archivos con que lo has abierto.
+
+Para jugar
+----------
+1. Regístrate (correo, nombre y contraseña) e inicia sesión.
+2. En el lobby, crea una sala (elige juego y número de jugadores) o únete a
+   una. Cuando estén todos, quien creó la sala pulsa EMPEZAR.
+
+Otro servidor (opcional)
+------------------------
+Para jugar contra otro servidor, por ejemplo uno montado en tu propia red,
+copia servidor.cfg.ejemplo como "servidor.cfg" en la MISMA carpeta que el
+ejecutable (Windows o Linux) y cambia la dirección. Si no hay servidor.cfg, se
+usa el servidor en línea.
+
+Problemas frecuentes
+--------------------
+- "No se pudo conectar": comprueba tu conexión a Internet. Si usas un
+  servidor.cfg, revisa que la dirección empieza por http:// o https:// y acaba
+  en /api.
+- La partida no empieza: faltan jugadores en la sala, o el creador aún no ha
+  pulsado EMPEZAR.
