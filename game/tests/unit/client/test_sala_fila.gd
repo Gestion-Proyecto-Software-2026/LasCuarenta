@@ -37,6 +37,18 @@ func test_sin_nombre_usa_el_nombre_por_defecto() -> void:
 	assert_eq(_etiqueta().text, "Sala de Guiñote · 1/4 jugadores")
 
 
+func test_muestra_el_juego_delante_del_nombre() -> void:
+	fila.configurar({"id": "s1", "juego": "mus", "nombre": "X", "jugadores_actuales": 1, "capacidad": 2})
+
+	assert_eq(_etiqueta().text, "[Mus] X · 1/2 jugadores")
+
+
+func test_guinote_se_muestra_con_eñe() -> void:
+	fila.configurar({"id": "s1", "juego": "guinote", "nombre": "X", "jugadores_actuales": 1, "capacidad": 4})
+
+	assert_eq(_etiqueta().text, "[Guiñote] X · 1/4 jugadores")
+
+
 func test_lista_de_jugadores_vacia_no_añade_paréntesis() -> void:
 	fila.configurar({"id": "s1", "nombre": "X", "jugadores_actuales": 0, "capacidad": 4, "jugadores": []})
 
