@@ -96,7 +96,11 @@ paths:
         Responde siempre `200` con el mismo mensaje genérico, exista o no esa cuenta,
         para no filtrar qué correos están registrados. Si existe, genera un código
         numérico de 6 cifras (válido `RECOVERY_CODE_TTL_MIN` minutos, de un solo uso)
-        y lo envía por correo.
+        y lo envía por correo, sin esperar al envío. Al pedir un código nuevo, los
+        anteriores de esa cuenta dejan de valer. Como mucho se crean
+        `RECOVERY_MAX_PER_HOUR` códigos por cuenta y hora (3 por defecto); pasado ese
+        límite responde igual pero no envía nada. Límite por IP:
+        `RECOVERY_RATE_LIMIT` peticiones cada 15 minutos (5 por defecto).
       security: []
       requestBody:
         required: true
@@ -118,11 +122,17 @@ paths:
                 $ref: "#/components/schemas/Mensaje"
         "400":
           $ref: "#/components/responses/ErrorValidacion"
+        "429":
+          $ref: "#/components/responses/DemasiadasPeticiones"
 
   /auth/restablecer:
     post:
       tags: [Autenticación]
       summary: Fija una contraseña nueva a partir del código de recuperación
+      description: >
+        Cada código admite `RECOVERY_MAX_ATTEMPTS` intentos (5 por defecto); agotados,
+        deja de valer y hay que pedir otro. Límite por IP: `RESET_RATE_LIMIT`
+        peticiones cada 15 minutos (10 por defecto).
       security: []
       requestBody:
         required: true
@@ -138,11 +148,13 @@ paths:
               schema:
                 $ref: "#/components/schemas/Mensaje"
         "400":
-          description: Datos inválidos, o código inválido/caducado/ya usado
+          description: Datos inválidos, o código inválido/caducado/ya usado/sin intentos
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "429":
+          $ref: "#/components/responses/DemasiadasPeticiones"
 
   /salas:
     get:
@@ -834,6 +846,14 @@ components:
         example: me
 
   responses:
+    DemasiadasPeticiones:
+      description: Demasiadas peticiones desde esta IP; hay que esperar unos minutos
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            error: Demasiados intentos. Espera unos minutos y vuelve a intentarlo.
     ErrorValidacion:
       description: Datos de entrada inválidos
       content:

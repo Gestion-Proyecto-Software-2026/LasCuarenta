@@ -19,6 +19,7 @@ services:
     restart: unless-stopped
     depends_on:
       - db
+      - mailpit
     environment:
       DATABASE_URL: postgres://cartas:cartas_dev_password@db:5432/cartas_online
       JWT_SECRET: cambia_esto_en_produccion
@@ -31,15 +32,25 @@ services:
       PORT: 3000
       BCRYPT_SALT_ROUNDS: 10
       JWT_EXPIRES_IN: 24h
-      # SMTP de pruebas para POST /auth/recuperar (ver backend/.env.example).
-      # Sustituid por un SMTP real (o uno de pruebas como Mailtrap/Ethereal) para probar el envío.
-      SMTP_HOST: localhost
-      SMTP_PORT: 587
+      # SMTP de pruebas para POST /auth/recuperar: Mailpit (servicio de abajo)
+      # recoge todos los correos sin enviarlos a nadie. Se leen en http://localhost:8025.
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
       SMTP_SECURE: "false"
       SMTP_FROM: no-reply@cartas-online.local
       RECOVERY_CODE_TTL_MIN: 15
     ports:
       - "3000:3000"
+
+  # Buzón de pruebas para el correo de recuperar contraseña (solo desarrollo).
+  # Acepta cualquier correo por SMTP (1025) y lo muestra en http://localhost:8025;
+  # no envía nada fuera. En producción se usa un SMTP real (infra/.env.prod.example).
+  mailpit:
+    image: axllent/mailpit:v1.27
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
 
   game-server:
     build: ./game

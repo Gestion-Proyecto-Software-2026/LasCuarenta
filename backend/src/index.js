@@ -26,6 +26,10 @@ for (const señal of ["SIGTERM", "SIGINT"]) {
 }
 
 const app = require("./app");
+const { verificarConexion } = require("./utils/mailer");
 
 const PORT = process.env.PORT || 3000;
 app.listen(PORT, () => console.log(`Backend escuchando en :${PORT}`));
+
+// Solo avisa en el log; no bloquea el arranque (ver utils/mailer.js).
+verificarConexion();

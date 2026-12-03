@@ -50,12 +50,13 @@ JWT_SECRET=$(openssl rand -hex 48)
 INTERNAL_API_SECRET=$(openssl rand -hex 48)
 BCRYPT_SALT_ROUNDS=10
 JWT_EXPIRES_IN=24h
-SMTP_HOST=localhost
+# Correo de recuperar contraseña: rellenadlo con el proveedor (README §12.4).
+SMTP_HOST=
 SMTP_PORT=587
 SMTP_SECURE=false
 SMTP_USER=
 SMTP_PASS=
-SMTP_FROM=no-reply@cartas-online.local
+SMTP_FROM=
 RECOVERY_CODE_TTL_MIN=15
 LETSENCRYPT_EMAIL=
 ENV
@@ -111,5 +112,10 @@ WantedBy=timers.target
 UNIT
 sudo systemctl daemon-reload
 sudo systemctl enable --now lascuarenta-cert.timer
+
+if ! grep -q '^SMTP_HOST=.' "$ENV_FILE"; then
+  echo "AVISO: SMTP_HOST está vacío en $ENV_FILE: el correo de recuperar" >&2
+  echo "       contraseña no saldrá hasta rellenar los SMTP_* (README §12.4)." >&2
+fi
 
 echo "Listo. Siguiente paso: infra/deploy/deploy.sh <version> <tarball>"

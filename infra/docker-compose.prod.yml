@@ -40,6 +40,9 @@ services:
         condition: service_healthy
     environment:
       NODE_ENV: production
+      # El backend va detrás de nginx: así los límites de peticiones cuentan la
+      # IP de cada jugador y no la del proxy (backend/src/app.js).
+      TRUST_PROXY: 1
       DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
       JWT_SECRET: ${JWT_SECRET:?falta JWT_SECRET en .env}
       INTERNAL_API_SECRET: ${INTERNAL_API_SECRET:?falta INTERNAL_API_SECRET en .env}
@@ -47,13 +50,17 @@ services:
       PORT: 3000
       BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-24h}
-      SMTP_HOST: ${SMTP_HOST:-localhost}
+      SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_SECURE: ${SMTP_SECURE:-false}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
-      SMTP_FROM: ${SMTP_FROM:-no-reply@cartas-online.local}
+      SMTP_FROM: ${SMTP_FROM:-}
       RECOVERY_CODE_TTL_MIN: ${RECOVERY_CODE_TTL_MIN:-15}
+      RECOVERY_MAX_ATTEMPTS: ${RECOVERY_MAX_ATTEMPTS:-5}
+      RECOVERY_MAX_PER_HOUR: ${RECOVERY_MAX_PER_HOUR:-3}
+      RECOVERY_RATE_LIMIT: ${RECOVERY_RATE_LIMIT:-5}
+      RESET_RATE_LIMIT: ${RESET_RATE_LIMIT:-10}
     ports:
       - "127.0.0.1:3000:3000"
     healthcheck:
