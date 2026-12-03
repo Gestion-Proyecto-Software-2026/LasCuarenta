@@ -27,6 +27,7 @@ ClienteApi="*res://client/autoload/cliente_api.gd"
 ClienteRed="*res://client/autoload/cliente_red.gd"
 Ajustes="*res://client/autoload/ajustes.gd"
 Sonidos="*res://client/autoload/sonidos.gd"
+EscalaPantalla="*res://client/autoload/escala_pantalla.gd"
 
 [editor_plugins]
 
