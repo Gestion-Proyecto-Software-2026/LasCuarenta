@@ -2,6 +2,8 @@ extends HBoxContainer
 ## Una sala de la lista del lobby: estado de plazas y botón para unirse.
 
 const ESCENA_PEDIR_PASSWORD := preload("res://client/ui/lobby/pedir_password.tscn")
+## Nombre que se enseña de cada juego: el lobby lista las salas de todos juntas.
+const NOMBRES_JUEGO := {"guinote": "Guiñote", "mus": "Mus", "tute": "Tute"}
 
 ## [param password] vacía si la sala no tenía contraseña.
 signal unirse_pulsado(sala_id: String, password: String)
@@ -22,13 +24,23 @@ func configurar(sala: Dictionary) -> void:
 	sala_id = sala.get("id", "")
 	_tiene_contrasena = sala.get("tiene_contrasena", false)
 	var candado := " 🔒" if _tiene_contrasena else ""
-	etiqueta.text = "%s%s · %d/%d jugadores%s" % [
+	etiqueta.text = "%s%s%s · %d/%d jugadores%s" % [
+		_prefijo_juego(sala.get("juego", "")),
 		sala.get("nombre", "Sala de Guiñote"),
 		candado,
 		sala.get("jugadores_actuales", 0),
 		sala.get("capacidad", 4),
 		_sufijo_nombres(sala.get("jugadores", [])),
 	]
+
+
+## "[Mus] " delante del nombre, o "" si la sala no trae el juego (p. ej. los
+## dobles de test que no rellenan `juego`).
+func _prefijo_juego(juego: Variant) -> String:
+	var clave := str(juego)
+	if clave.is_empty():
+		return ""
+	return "[%s] " % NOMBRES_JUEGO.get(clave, clave.capitalize())
 
 
 ## " (Ana, Luis)" con los nombres de quien ya está sentado, o "" si la sala no

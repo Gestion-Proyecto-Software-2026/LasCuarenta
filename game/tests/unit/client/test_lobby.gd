@@ -37,7 +37,7 @@ func test_saluda_con_el_nombre_del_usuario() -> void:
 
 func test_carga_las_salas_al_entrar() -> void:
 	assert_eq(api.veces_llamado("listar_salas"), 1)
-	assert_eq(api.llamadas[0], ["listar_salas", "guinote"])
+	assert_eq(api.llamadas[0], ["listar_salas", ""], "sin filtro: salas de todos los juegos")
 
 
 func test_pinta_una_fila_por_sala() -> void:

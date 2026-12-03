@@ -57,7 +57,7 @@ func cambiar_privacidad(publico: bool) -> Dictionary:
 	return respuesta_cambiar_privacidad
 
 
-func listar_salas(juego: String = "guinote") -> Dictionary:
+func listar_salas(juego: String = "") -> Dictionary:
 	llamadas.append(["listar_salas", juego])
 	await _esperar()
 	return respuesta_listar

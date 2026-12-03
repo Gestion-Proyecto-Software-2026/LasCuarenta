@@ -122,8 +122,11 @@ func cambiar_privacidad(publico: bool) -> Dictionary:
 	return await _pedir(HTTPClient.METHOD_PUT, "/usuarios/me/privacidad", {"historial_publico": publico})
 
 
-func listar_salas(juego: String = "guinote") -> Dictionary:
-	return await _pedir(HTTPClient.METHOD_GET, "/salas?juego=" + juego.uri_encode())
+## [param juego] vacío lista las salas de todos los juegos (el lobby las
+## muestra juntas); con un juego, el backend filtra por él.
+func listar_salas(juego: String = "") -> Dictionary:
+	var ruta := "/salas" if juego.is_empty() else "/salas?juego=" + juego.uri_encode()
+	return await _pedir(HTTPClient.METHOD_GET, ruta)
 
 
 ## [param nombre] vacío usa el nombre por defecto del backend; [param password]
