@@ -529,6 +529,29 @@ ssh -L 3000:127.0.0.1:3000 opc@<servidor>   # backend directo, sin nginx (p. ej.
 
 El cliente se apunta al servidor con la variable `BACKEND_URL=https://<DOMAIN>/api` (por defecto `http://localhost:3000/api`).
 
+### 12.4 Correo de recuperar contraseña (SMTP)
+
+`POST /auth/recuperar` envía el código por correo. En local lo recoge Mailpit (§5); en producción hace falta un proveedor SMTP real. **Las credenciales van solo en `/opt/lascuarenta/.env`**, nunca en el repositorio ni en los secretos de GitHub.
+
+1. **Elegir proveedor.** Por ejemplo, una cuenta de Gmail con verificación en 2 pasos y una [contraseña de aplicación](https://myaccount.google.com/apppasswords), o un servicio de envío (Brevo, SendGrid…). Comprobad en el proveedor el host, el puerto y los límites de envío diarios.
+2. **Rellenar los `SMTP_*`** en `/opt/lascuarenta/.env` (ejemplos comentados en [`infra/.env.prod.example`](infra/.env.prod.example)):
+   ```bash
+   SMTP_HOST=smtp.gmail.com
+   SMTP_PORT=465
+   SMTP_SECURE=true          # true con el 465 (TLS directo); false con el 587 (STARTTLS)
+   SMTP_USER=cuenta@gmail.com
+   SMTP_PASS=<contraseña de aplicación>
+   SMTP_FROM=cuenta@gmail.com
+   ```
+   El puerto 25 no sirve: Oracle Cloud bloquea por defecto la salida por él.
+3. **Remitente y spam.** `SMTP_FROM` tiene que ser una dirección que el proveedor os deje usar (con Gmail, la propia cuenta). Si enviáis desde un dominio propio, añadid en su DNS los registros SPF y DKIM que os dé el proveedor. Con `sslip.io` no hay dominio propio: usad la dirección del proveedor.
+4. **Aplicar y comprobar:**
+   ```bash
+   dc up -d backend                        # recrea el backend con el .env nuevo
+   dc logs backend | grep -i smtp          # al arrancar dice si el servidor SMTP responde
+   ```
+   Después, pedid un código desde el juego («¿Has olvidado tu contraseña?») con una cuenta del equipo y comprobad que llega y que no cae en spam.
+
 **Límites de confianza:**
 
 - El canal REST va cifrado, porque viajan credenciales.
