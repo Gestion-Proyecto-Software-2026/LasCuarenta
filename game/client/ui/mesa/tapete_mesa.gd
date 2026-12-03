@@ -47,6 +47,11 @@ const DESPLAZAMIENTO_PILA := Vector2(-300, 0)
 const MAX_DORSOS_PILA := 10
 ## Lo que se tarda en borrar un anuncio ("¡Las 40!", "Mus"...).
 const DURACION_ANUNCIO := 2.5
+## Lo que sobresale una carta de la mano por cada lado de su centro (media
+## carta, girada): para saber dónde acaba la mano.
+const MEDIA_CARTA_MANO := 75.0
+## Columna de cartas boca abajo del jugador de la derecha, en la mesa de 4.
+const ANCHO_DORSOS_LADO := 100.0
 
 const NOMBRE_PAREJA := ["pareja A", "pareja B"]
 const NOMBRE_VALOR := {
@@ -85,6 +90,13 @@ var restantes: Dictionary = {}  # asiento -> cartas que le quedan
 
 ## Si es true, este cliente juega solo (para probar la partida sin pantalla).
 var autojugar: bool = false
+## En el móvil (EscalaPantalla) los botones de acción crecen hasta este factor,
+## y el marcador y los botones dejan sitio a los de la pantalla, que también
+## crecen: [member margen_superior] arriba a la derecha y
+## [member margen_inferior] abajo a la derecha. Las cartas no cambian.
+var escala_botones := 1.0
+var margen_superior := 0.0
+var margen_inferior := 0.0
 ## Con autojugar, si canta y cambia la pinta cuando puede (true) o nunca.
 var autocantar: bool = true
 ## Con autojugar, lo que tarda en echar carta y en pulsar un botón.
@@ -165,13 +177,17 @@ func generar_mano_desde_array(cartas_ids: Array) -> void:
 	_por_llegar.clear()
 
 
+## Con más de 6 cartas (el Tute reparte 10) se abre el abanico.
+func _ancho_abanico(total: int) -> float:
+	return 400.0 + max(0, total - 6) * 45.0
+
+
 func reorganizar_mano() -> void:
 	var total := cartas_en_mano.size()
 	if total == 0:
 		return
 
-	# Con más de 6 cartas (el Tute reparte 10) se abre el abanico.
-	var ancho_total: float = 400.0 + max(0, total - 6) * 45.0
+	var ancho_total := _ancho_abanico(total)
 	var altura_curva := 24.0
 	var rotacion_max := 15.0
 	# La mano se coloca según el tamaño real de la ventana, para que las
@@ -667,8 +683,28 @@ func _mostrar_acciones(acciones: Array, automaticas: Variant = null) -> void:
 
 
 func _colocar_acciones() -> void:
-	if _caja_acciones:
-		_caja_acciones.position = Vector2(_tam().x / 2.0 + 330.0, _tam().y - 150.0 - _caja_acciones.size.y / 2.0)
+	if not _caja_acciones:
+		return
+	var tam := _tam()
+	var caja := _caja_acciones.size
+	# En el móvil se agrandan (escala_botones), pero sin tapar la mano por la
+	# izquierda, sin salirse por la derecha y sin pisar "Última baza" por abajo.
+	var desde_x := tam.x / 2.0 + _ancho_abanico(cartas_en_mano.size()) / 2.0 + MEDIA_CARTA_MANO
+	var hasta_x := tam.x - 10.0 - (ANCHO_DORSOS_LADO if num_jugadores == 4 else 0.0)
+	var hasta_y := tam.y - 48.0 - margen_inferior - 8.0
+	var f := escala_botones
+	if f > 1.0 and caja.x > 0.0 and caja.y > 0.0:
+		f = clampf(minf(f, minf((hasta_x - desde_x) / caja.x, (hasta_y - 10.0) / caja.y)), 1.0, f)
+	_caja_acciones.pivot_offset = Vector2.ZERO
+	_caja_acciones.scale = Vector2.ONE * f
+	var ancho := caja.x * f
+	var alto := caja.y * f
+	var x := tam.x / 2.0 + 330.0
+	var centro_y := tam.y - 150.0
+	if f > 1.0:
+		x = maxf(desde_x, minf(x, hasta_x - ancho))
+		centro_y = clampf(centro_y, 10.0 + alto / 2.0, maxf(10.0 + alto / 2.0, hasta_y - alto / 2.0))
+	_caja_acciones.position = Vector2(x, centro_y - alto / 2.0)
 
 
 func _on_accion_pulsada(jugada: Dictionary) -> void:
@@ -751,7 +787,7 @@ func _colocar_textos() -> void:
 	if _texto_marcador:
 		_texto_marcador.reset_size()
 		# Por debajo de la fila de etiquetas de arriba, que con nombres largos llega hasta aquí.
-		_texto_marcador.position = Vector2(_tam().x - _texto_marcador.size.x - 14.0, 64.0)
+		_texto_marcador.position = Vector2(_tam().x - _texto_marcador.size.x - 14.0, 64.0 + margen_superior)
 
 
 ## "J1" en la mesa de 2; "Pareja A" en la de 4.
@@ -1051,7 +1087,7 @@ func _actualizar_triunfo() -> void:
 		add_child(etiqueta_triunfo)
 	etiqueta_triunfo.text = "TRIUNFO: %s" % _palo_triunfo.to_upper()
 	etiqueta_triunfo.show()
-	etiqueta_triunfo.position = Vector2(_tam().x - etiqueta_triunfo.get_minimum_size().x - 18.0, 50.0)
+	etiqueta_triunfo.position = Vector2(_tam().x - etiqueta_triunfo.get_minimum_size().x - 18.0, 50.0 + margen_superior)
 
 
 func _crear_texto(tam_fuente: int) -> Label:
