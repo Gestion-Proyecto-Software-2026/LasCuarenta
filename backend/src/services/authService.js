@@ -9,6 +9,11 @@ const { enviarCorreo } = require("../utils/mailer");
 // que se guarda en la base de datos sirve por sí solo como contraseña.
 const SALT_ROUNDS = Number(process.env.BCRYPT_SALT_ROUNDS || 10);
 const CODIGO_TTL_MIN = Number(process.env.RECOVERY_CODE_TTL_MIN || 15);
+// Intentos fallidos que admite cada código antes de dejar de valer.
+const MAX_INTENTOS_CODIGO = Number(process.env.RECOVERY_MAX_ATTEMPTS || 5);
+// Códigos que se pueden pedir para una misma cuenta en una hora: evita usar
+// el formulario para llenar de correos el buzón de otra persona.
+const MAX_CODIGOS_HORA = Number(process.env.RECOVERY_MAX_PER_HOUR || 3);
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HASH_RE = /^[a-f0-9]{64}$/i;
@@ -115,6 +120,9 @@ async function enviarCodigo(usuarioId, email, codigo, codigoHash) {
   }
 }
 
+const MENSAJE_RECUPERACION =
+  "si el correo existe, se ha enviado un código de recuperación";
+
 async function solicitarRecuperacion({ email }) {
   validarEmail(email);
   const emailNorm = email.toLowerCase();
@@ -128,6 +136,25 @@ async function solicitarRecuperacion({ email }) {
   // Se responde siempre lo mismo exista o no la cuenta, para no filtrar qué
   // correos están registrados.
   if (usuario) {
+    const { rows: recientes } = await pool.query(
+      `SELECT count(*)::int AS n FROM codigos_recuperacion
+       WHERE usuario_id = $1 AND creado_en > now() - interval '1 hour'`,
+      [usuario.id],
+    );
+    if (recientes[0].n >= MAX_CODIGOS_HORA) {
+      // Misma respuesta que siempre: un 429 aquí revelaría que la cuenta existe.
+      console.warn(
+        `Recuperación: límite de ${MAX_CODIGOS_HORA} códigos por hora alcanzado para ${usuario.id}`,
+      );
+      return { mensaje: MENSAJE_RECUPERACION };
+    }
+
+    // Solo vale el último código pedido: los anteriores se invalidan.
+    await pool.query(
+      "UPDATE codigos_recuperacion SET usado = true WHERE usuario_id = $1 AND usado = false",
+      [usuario.id],
+    );
+
     const codigo = generarCodigo();
     const codigoHash = hashCodigo(codigo);
     const expiraEn = new Date(Date.now() + CODIGO_TTL_MIN * 60_000);
@@ -142,9 +169,7 @@ async function solicitarRecuperacion({ email }) {
     enviarCodigo(usuario.id, emailNorm, codigo, codigoHash);
   }
 
-  return {
-    mensaje: "si el correo existe, se ha enviado un código de recuperación",
-  };
+  return { mensaje: MENSAJE_RECUPERACION };
 }
 
 async function restablecerPassword({ email, codigo, password_hash }) {
@@ -162,12 +187,20 @@ async function restablecerPassword({ email, codigo, password_hash }) {
   const usuario = usuarios[0];
   if (!usuario) throw new AuthError(400, "código inválido o caducado");
 
-  const { rows: codigos } = await pool.query(
-    `SELECT id FROM codigos_recuperacion
-     WHERE usuario_id = $1 AND codigo_hash = $2 AND usado = false AND expira_en > now()`,
-    [usuario.id, hashCodigo(codigo)],
+  // Cada intento, acierte o no, gasta uno de los intentos del código vigente;
+  // al llegar al máximo el código queda usado. Se hace en una sola sentencia
+  // para que varias peticiones a la vez no puedan saltarse el límite.
+  const { rows: vigentes } = await pool.query(
+    `UPDATE codigos_recuperacion
+     SET intentos = intentos + 1, usado = (intentos + 1 >= $2)
+     WHERE usuario_id = $1 AND usado = false AND expira_en > now() AND intentos < $2
+     RETURNING id, codigo_hash`,
+    [usuario.id, MAX_INTENTOS_CODIGO],
   );
-  if (!codigos[0]) throw new AuthError(400, "código inválido o caducado");
+  const hashRecibido = hashCodigo(codigo);
+  if (!vigentes.some((c) => c.codigo_hash === hashRecibido)) {
+    throw new AuthError(400, "código inválido o caducado");
+  }
 
   const hashAlmacenado = await bcrypt.hash(password_hash, SALT_ROUNDS);
 

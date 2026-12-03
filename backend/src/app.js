@@ -12,6 +12,15 @@ const rankingRoutes = require("./routes/ranking");
 const internoRoutes = require("./routes/interno");
 
 const app = express();
+
+// Detrás de un proxy (nginx en producción) la IP del cliente llega en
+// X-Forwarded-For. TRUST_PROXY=1 le dice a Express que confíe en un salto;
+// sin proxy delante no se pone, porque cualquiera podría falsear esa cabecera.
+// La usan los límites de peticiones de routes/auth.js.
+if (process.env.TRUST_PROXY) {
+  const valor = process.env.TRUST_PROXY;
+  app.set("trust proxy", /^\d+$/.test(valor) ? Number(valor) : valor);
+}
 app.use(cors());
 app.use(express.json());
 
