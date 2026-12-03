@@ -63,7 +63,7 @@ Estas decisiones ya están tomadas. Si vuestra IA propone algo distinto, corregi
 | Tabla | Campos clave | Notas |
 |---|---|---|
 | `usuarios` | `id`, `email` (único), `password_hash`, `nombre_visible`, `fecha_registro`, `historial_publico` (booleano, `true` por defecto) | Contraseña siempre cifrada (bcrypt o similar). `historial_publico` decide si los demás pueden ver su historial y sus estadísticas (PBI-06, §5) |
-| `codigos_recuperacion` | `id`, `usuario_id` → `usuarios.id`, `codigo_hash`, `expira_en`, `usado`, `creado_en` | Código de un solo uso para `/auth/restablecer` (PBI-01); se envía en claro por correo, solo se guarda su SHA-256 |
+| `codigos_recuperacion` | `id`, `usuario_id` → `usuarios.id`, `codigo_hash`, `expira_en`, `usado`, `intentos`, `creado_en` | Código de un solo uso para `/auth/restablecer` (PBI-01); se envía en claro por correo, solo se guarda su SHA-256 |
 | `salas` | `id`, `juego` (`guinote`/`mus`/`tute`), `estado` (`esperando`/`en_curso`/`finalizada`), `capacidad` (2 o 4), `creador_id` → `usuarios.id`, `nombre` (1-40 caracteres, por defecto "Sala de Guiñote"), `password_hash` (nullable; bcrypt del SHA-256 que envía el cliente, igual que `usuarios.password_hash`), `fecha_creacion` | |
 | `sala_participantes` | `sala_id`, `usuario_id`, `posicion` (0-3 a 4 jugadores, 0-1 a 2), `equipo` (0/1; con pareja a 4, cada jugador el suyo a 2 — `equipo_de(posicion) = posicion % 2`, igual en Guiñote y Mus) | Tabla puente |
 | `partidas` | `id`, `sala_id` (único), `juego`, `fecha_inicio`, `fecha_fin`, `resultado_json`, `causa` (`completa` por defecto) | Registro histórico de una partida ya terminada. Una sala aloja una sola partida: el índice único sobre `sala_id` impide registrarla dos veces si el servidor de partida reintenta (§5). `fecha_inicio` y `fecha_fin` son las reales, las que manda el servidor de partida. `causa` es por qué terminó (`completa` o `renuncio`); la lista válida la mantiene el backend, no un CHECK |
@@ -86,12 +86,14 @@ Prefijo común: `/api`. Autenticación por JWT en cabecera `Authorization: Beare
 |---|---|---|---|
 | POST | `/auth/registro` | `{ email, password_hash, nombre_visible }` | `201 { id, email, nombre_visible }`, `409` si el correo ya existe |
 | POST | `/auth/login` | `{ email, password_hash }` | `200 { token, usuario: { id, email, nombre_visible } }`, `401` si las credenciales no son válidas |
-| POST | `/auth/recuperar` | `{ email }` | `200 { mensaje }` — siempre, exista o no el correo |
-| POST | `/auth/restablecer` | `{ email, codigo, password_hash }` | `200 { mensaje }`, `400` si el código es inválido o ha caducado |
+| POST | `/auth/recuperar` | `{ email }` | `200 { mensaje }` — siempre, exista o no el correo; `429` si la IP pasa del límite |
+| POST | `/auth/restablecer` | `{ email, codigo, password_hash }` | `200 { mensaje }`, `400` si el código es inválido, ha caducado o no le quedan intentos; `429` si la IP pasa del límite |
 
 `password_hash` es el **SHA-256 de la contraseña en texto plano, en hexadecimal (64 caracteres)**, calculado por el cliente antes de enviarlo: el backend nunca recibe ni ve la contraseña en claro. El backend aplica además `bcrypt` sobre ese hash antes de guardarlo en `usuarios.password_hash` (doble hash), así que ni el valor que viaja por la red ni el que queda en la base de datos sirven por sí solos como contraseña consultable. *(⚠️ Algoritmo de hash del cliente pendiente de confirmar por el equipo si se prefiere otro distinto a SHA-256; si cambia, hay que actualizar esta sección y la validación de formato en `backend/src/services/authService.js`.)*
 
 **Recuperación de contraseña:** `/auth/recuperar` comprueba si el correo existe; si existe, genera un código numérico de 6 cifras, lo guarda hasheado (SHA-256) en `codigos_recuperacion` con una caducidad de `RECOVERY_CODE_TTL_MIN` minutos (15 por defecto) y lo envía por correo (SMTP configurado por variables de entorno, ver `backend/.env.example`). La respuesta es siempre `200` con el mismo mensaje genérico, exista o no esa cuenta, para no filtrar qué correos están registrados. `/auth/restablecer` consume ese código (de un solo uso, se invalida al usarlo o al pedir uno nuevo) junto con el `password_hash` nuevo para fijar la contraseña.
+
+Protecciones (PBI-24): el correo se envía sin esperarlo y, si falla, se registra en el log y se borra el código, de modo que ni el código de estado ni el tiempo de respuesta revelan si la cuenta existe. Cada código admite `RECOVERY_MAX_ATTEMPTS` intentos (5); se crean como mucho `RECOVERY_MAX_PER_HOUR` códigos por cuenta y hora (3), y pasado ese límite la respuesta es la misma pero no se envía nada. Por IP, `RECOVERY_RATE_LIMIT` (5) y `RESET_RATE_LIMIT` (10) peticiones cada 15 minutos; al pasarse, `429 { error }`.
 
 ### Lobby y salas (PBI-02, PBI-09)
 | Método | Ruta | Body | Respuesta |
