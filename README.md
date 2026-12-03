@@ -179,7 +179,7 @@ Son tres procesos: base de datos y backend (Docker), servidor de partida (Godot 
 docker compose up -d
 ```
 
-- Levanta `db` (PostgreSQL, puerto `5432`) y `backend` (puerto `3000`).
+- Levanta `db` (PostgreSQL, puerto `5432`), `backend` (puerto `3000`) y `mailpit` (buzón de pruebas, ver abajo).
 - La primera vez, PostgreSQL ejecuta solo las migraciones de `backend/migrations/` y crea las tablas.
 
 Comprobaciones:
@@ -201,6 +201,8 @@ docker compose down -v && docker compose up -d
 
 **Ver los logs del backend:** `docker compose logs -f backend`. **Pararlo todo:** `docker compose down`.
 
+**Correo de recuperar contraseña.** En local no sale ningún correo de verdad: los recoge [Mailpit](https://mailpit.axllent.org/) y se leen en **http://localhost:8025**. Para probarlo: en el juego, «¿Has olvidado tu contraseña?» con una cuenta registrada; el código llega al buzón de Mailpit en un par de segundos. Si no llega, `docker compose logs backend | grep -i -E "smtp|correo"` dice por qué. En producción se usa un SMTP real (§12.4).
+
 #### Backend fuera de Docker (para desarrollar en él)
 
 ```bash
@@ -210,7 +212,7 @@ npm ci
 npm run dev             # nodemon: reinicia al guardar
 ```
 
-`src/index.js` carga `backend/.env` al arrancar; las variables que ya existan en el entorno tienen prioridad. La base de datos puede seguir en Docker: `docker compose up -d db`.
+`src/index.js` carga `backend/.env` al arrancar; las variables que ya existan en el entorno tienen prioridad. La base de datos y el buzón de pruebas pueden seguir en Docker: `docker compose up -d db mailpit` (el `.env.example` ya apunta a Mailpit en `localhost:1025`).
 
 ### 5.2 Servidor de partida
 
@@ -288,8 +290,12 @@ Para volver a los valores por defecto, basta con borrar ese fichero. Si falta o 
 | `GAME_SERVER_ADDRESS` | `localhost:9000` | `host:puerto` del servidor de partida que se entrega al cliente (`servidor_direccion`) |
 | `PORT` | `3000` | Puerto HTTP del backend |
 | `BCRYPT_SALT_ROUNDS` | `10` | Coste del `bcrypt` sobre el hash que envía el cliente |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | — | Correo de `POST /auth/recuperar`. En desarrollo sirve un SMTP de pruebas (Mailtrap, Ethereal) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_SECURE`, `SMTP_USER`, `SMTP_PASS`, `SMTP_FROM` | `localhost`, `1025`, `false` | Correo de `POST /auth/recuperar`. En local, Mailpit (§5.1); en producción, un proveedor real (§12.4). Si el servidor no responde, el backend lo avisa en el log al arrancar |
 | `RECOVERY_CODE_TTL_MIN` | `15` | Minutos de validez del código de recuperación |
+| `RECOVERY_MAX_ATTEMPTS` | `5` | Intentos fallidos que admite cada código antes de dejar de valer |
+| `RECOVERY_MAX_PER_HOUR` | `3` | Códigos que se pueden pedir por cuenta y hora (pasado el límite, responde igual pero no envía nada) |
+| `RECOVERY_RATE_LIMIT`, `RESET_RATE_LIMIT` | `5`, `10` | Peticiones por IP cada 15 minutos a `/auth/recuperar` y `/auth/restablecer`; al pasarse, `429` |
+| `TRUST_PROXY` | `1` | Solo con un proxy delante (nginx en producción): para que los límites cuenten la IP real. En local, sin definir |
 
 **Servidor de partida.**
 
