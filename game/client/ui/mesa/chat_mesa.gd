@@ -61,6 +61,10 @@ var _denunciados: Dictionary = {}  # mensaje_id -> true
 var _id_a_denunciar := -1
 ## Time.get_ticks_msec() en que se acaba el plazo de la denuncia pendiente; -1 si no hay.
 var _fin_denuncia_ms := -1
+## Cuánto se agranda en el móvil (EscalaPantalla): minimizado (solo los botones
+## "Chat" y "Ajustes") y abierto (el panel entero, que no debe tapar la mesa).
+var _escala_minimizado := 1.0
+var _escala_abierto := 1.0
 
 
 func _ready() -> void:
@@ -102,6 +106,7 @@ func minimizar() -> void:
 	boton_abrir.show()
 	boton_ajustes_minimizado.show()
 	_actualizar_boton_abrir()
+	_aplicar_escala()
 
 
 func abrir() -> void:
@@ -109,6 +114,20 @@ func abrir() -> void:
 	boton_abrir.hide()
 	boton_ajustes_minimizado.hide()
 	_panel.show()
+	_aplicar_escala()
+
+
+## En el móvil: cuánto se agranda minimizado y abierto. Crece desde la esquina
+## de abajo a la izquierda, que es donde está.
+func ajustar_escala(minimizado: float, abierto: float) -> void:
+	_escala_minimizado = minimizado
+	_escala_abierto = abierto
+	_aplicar_escala()
+
+
+func _aplicar_escala() -> void:
+	pivot_offset_ratio = Vector2(0, 1)
+	scale = Vector2.ONE * (_escala_abierto if _panel.visible else _escala_minimizado)
 
 
 func esta_minimizado() -> bool:
@@ -449,6 +468,7 @@ func _construir() -> void:
 	dialogo_denuncia.cancel_button_text = "Cancelar"
 	dialogo_denuncia.confirmed.connect(_on_denuncia_confirmada)
 	add_child(dialogo_denuncia)
+	EscalaPantalla.preparar_ventana(dialogo_denuncia)
 
 
 func _crear_boton_ajustes(nombre: String) -> Button:

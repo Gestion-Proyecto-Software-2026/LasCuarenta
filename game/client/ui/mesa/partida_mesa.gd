@@ -98,6 +98,7 @@ func _ready() -> void:
 	_crear_boton_abandonar()
 	_crear_boton_reglas()
 	_crear_chat()
+	_agrandar_botones()
 
 	red.estado_actualizado.connect(_on_estado_recibido)
 	red.error_recibido.connect(_on_error_recibido)
@@ -123,6 +124,7 @@ func _exit_tree() -> void:
 		ventana.content_scale_mode = _escala_original[0]
 		ventana.content_scale_aspect = _escala_original[1]
 		ventana.content_scale_size = _escala_original[2]
+		ventana.content_scale_factor = _escala_original[3]
 	_escala_original = []
 
 
@@ -133,8 +135,13 @@ func _ampliar_con_la_ventana() -> void:
 	var ventana := get_window()
 	if ventana == null or _mesas_abiertas > 1:
 		return
-	_escala_original = [ventana.content_scale_mode, ventana.content_scale_aspect, ventana.content_scale_size]
+	_escala_original = [ventana.content_scale_mode, ventana.content_scale_aspect, ventana.content_scale_size,
+		ventana.content_scale_factor]
 	ventana.content_scale_size = TAMANO_BASE
+	# En el móvil los menús van al doble (EscalaPantalla), pero la mesa ya se
+	# adapta sola a la pantalla: las cartas, como siempre. Solo se agrandan los
+	# botones y las ventanas (_agrandar_botones, preparar_ventana).
+	ventana.content_scale_factor = 1.0
 	ventana.content_scale_mode = Window.CONTENT_SCALE_MODE_CANVAS_ITEMS
 	ventana.content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 
@@ -162,6 +169,8 @@ func _crear_boton_ultima_baza() -> void:
 	boton_ultima_baza.position = Vector2(ventana.x - 170.0, ventana.y - 48.0)
 	boton_ultima_baza.pressed.connect(abrir_ultima_baza)
 	add_child(boton_ultima_baza)
+	# Abajo a la derecha: crece hacia arriba y hacia la izquierda.
+	EscalaPantalla.agrandar(boton_ultima_baza, Vector2(1, 1))
 
 
 ## Enseña la baza (o en el Mus, la mano) anterior a la que está en la mesa.
@@ -172,6 +181,7 @@ func abrir_ultima_baza() -> void:
 		panel_ultima_baza = PanelUltimaBaza.new()
 		panel_ultima_baza.name = "PanelUltimaBaza"
 		add_child(panel_ultima_baza)
+		EscalaPantalla.preparar_ventana(panel_ultima_baza)
 	panel_ultima_baza.mostrar(_juego, _estado_en_mesa, _nombres)
 
 
@@ -195,6 +205,7 @@ func abrir_ajustes() -> void:
 		# Los mismos que usa la mesa (en los tests, una instancia de prueba).
 		panel_ajustes.ajustes = ajustes
 		add_child(panel_ajustes)
+		EscalaPantalla.preparar_ventana(panel_ajustes)
 	panel_ajustes.popup_centered()
 
 
@@ -209,14 +220,50 @@ func _crear_boton_reglas() -> void:
 	boton_reglas.custom_minimum_size = Vector2(34, 34)
 	boton_reglas.add_theme_font_size_override("font_size", 18)
 	boton_reglas.z_index = 200
-	_colocar_boton_reglas(_boton_abandonar.position.x)
 	boton_reglas.pressed.connect(abrir_reglas)
 	add_child(boton_reglas)
+	EscalaPantalla.agrandar(boton_reglas, Vector2(1, 0))
+	_colocar_boton_reglas(_izquierda(_boton_abandonar))
 
 
 ## Pone el "?" a la izquierda del botón que empieza en [param x].
 func _colocar_boton_reglas(x: float) -> void:
-	boton_reglas.position = Vector2(x - boton_reglas.custom_minimum_size.x - 8.0, 8.0)
+	# Crece desde su esquina derecha, así que su borde derecho es position.x + ancho.
+	var hueco := 8.0 * boton_reglas.scale.x
+	boton_reglas.position = Vector2(x - hueco - _ancho(boton_reglas), 8.0)
+
+
+## Dónde empieza a la vista un botón agrandado desde su esquina derecha.
+func _izquierda(boton: Control) -> float:
+	return boton.position.x + _ancho(boton) * (1.0 - boton.scale.x)
+
+
+func _ancho(boton: Control) -> float:
+	return maxf(boton.size.x, boton.get_combined_minimum_size().x)
+
+
+## En el móvil (EscalaPantalla.factor > 1): botones de la mesa al doble, sin
+## tocar las cartas. Cada uno crece desde la esquina en la que está; el chat y
+## los botones de acción solo hasta donde no tapan la mano ni el mazo.
+func _agrandar_botones() -> void:
+	var factor: float = EscalaPantalla.factor
+	if factor <= 1.0:
+		return
+	var ventana := tapete.get_viewport_rect().size
+	# Lo de arriba a la derecha crece hacia abajo: el marcador baja con él.
+	tapete.margen_superior = _boton_abandonar.size.y * (factor - 1.0)
+	tapete.margen_inferior = boton_ultima_baza.size.y * (factor - 1.0)
+	tapete.escala_botones = factor
+	# El chat, a la izquierda de la mano (que llega hasta la mitad - 260) y,
+	# abierto, sin subir más allá del texto del mazo.
+	var ancho_libre := ventana.x / 2.0 - 260.0 - ChatMesa.MARGEN
+	var minimizado := minf(factor, ancho_libre / 220.0)
+	var alto_libre := ventana.y * 0.42
+	if red.config.get("jugadores", []).size() == 4:
+		# Sin tapar la etiqueta del jugador de la izquierda (tapete._pos_etiqueta).
+		alto_libre = ventana.y * 0.60 - 160.0 - ChatMesa.MARGEN
+	var abierto := minf(minimizado, minf(ancho_libre / ChatMesa.TAMANO.x, alto_libre / ChatMesa.TAMANO.y))
+	chat.ajustar_escala(maxf(1.0, minimizado), maxf(1.0, abierto))
 
 
 func abrir_reglas() -> void:
@@ -224,6 +271,7 @@ func abrir_reglas() -> void:
 		panel_reglas = PanelReglas.new()
 		panel_reglas.name = "PanelReglas"
 		add_child(panel_reglas)
+		EscalaPantalla.preparar_ventana(panel_reglas)
 	panel_reglas.mostrar(_juego_para_reglas(), not _terminada)
 
 
@@ -244,6 +292,7 @@ func _crear_boton_lobby() -> void:
 	_boton_lobby.z_index = 200
 	_boton_lobby.pressed.connect(_on_boton_lobby_pressed)
 	add_child(_boton_lobby)
+	EscalaPantalla.agrandar(_boton_lobby, Vector2(1, 0))
 
 
 ## "Abandonar" está a la vista durante toda la partida y pide confirmación (PBI-17).
@@ -257,6 +306,7 @@ func _crear_boton_abandonar() -> void:
 	_boton_abandonar.position = Vector2(tapete.get_viewport_rect().size.x - 150.0, 8.0)
 	_boton_abandonar.pressed.connect(_on_boton_abandonar_pressed)
 	add_child(_boton_abandonar)
+	EscalaPantalla.agrandar(_boton_abandonar, Vector2(1, 0))
 
 	_dialogo_abandonar = ConfirmationDialog.new()
 	_dialogo_abandonar.name = "DialogoAbandonar"
@@ -266,6 +316,7 @@ func _crear_boton_abandonar() -> void:
 	_dialogo_abandonar.cancel_button_text = "CANCELAR"
 	_dialogo_abandonar.confirmed.connect(abandonar)
 	add_child(_dialogo_abandonar)
+	EscalaPantalla.preparar_ventana(_dialogo_abandonar)
 
 
 func _on_boton_abandonar_pressed() -> void:
@@ -500,7 +551,7 @@ func _terminar(texto: String) -> void:
 	_boton_lobby.position = Vector2(tapete.get_viewport_rect().size.x - 200.0, 12.0)
 	_boton_lobby.show()
 	# Las reglas se pueden seguir leyendo: el "?" pasa al lado de "Volver al lobby".
-	_colocar_boton_reglas(_boton_lobby.position.x)
+	_colocar_boton_reglas(_izquierda(_boton_lobby))
 
 
 func _on_boton_lobby_pressed() -> void:
