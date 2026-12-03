@@ -149,7 +149,7 @@ func test_el_boton_de_ajustes_va_al_final_de_la_fila_despues_de_ranking() -> voi
 	var ajustes := _boton("BotonAjustes")
 	assert_not_null(ajustes)
 	assert_eq(ajustes.text, "Ajustes")
-	assert_true(ajustes.flat, "mismo estilo que Historial")
+	_assert_mismo_estilo_que_historial(ajustes)
 	assert_eq(ajustes.get_index(), _boton("BotonRanking").get_index() + 1)
 	assert_eq(ajustes.get_index(), ajustes.get_parent().get_child_count() - 1)
 
@@ -174,7 +174,7 @@ func test_el_boton_de_reglas_esta_en_la_fila_de_acciones() -> void:
 	var reglas := _boton("BotonReglas")
 	assert_not_null(reglas)
 	assert_eq(reglas.text, "Reglas")
-	assert_true(reglas.flat, "mismo estilo que Historial")
+	_assert_mismo_estilo_que_historial(reglas)
 	assert_eq(reglas.get_parent(), _boton("BotonAjustes").get_parent())
 
 
@@ -198,3 +198,21 @@ func test_con_el_boton_de_ajustes_el_lobby_sigue_cabiendo_en_la_ventana_base() -
 	var minimo: Vector2 = lobby.find_child("PanelCartulina", true, false).get_combined_minimum_size()
 	assert_lt(minimo.x, 1152.0, "ancho mínimo del panel: %s" % minimo)
 	assert_lt(minimo.y, 648.0, "alto mínimo del panel: %s" % minimo)
+
+
+## Los botones de enlace de la fila comparten estilo con Historial. Todos los
+## estados tienen los mismos márgenes, para que al pasar el ratón no se recorte
+## el texto (antes "Ranking" se veía "Ranki").
+func _assert_mismo_estilo_que_historial(boton: Button) -> void:
+	var historial := _boton("BotonHistorial")
+	for estado in ["normal", "hover", "pressed"]:
+		assert_eq(boton.get_theme_stylebox(estado), historial.get_theme_stylebox(estado), "mismo estilo %s que Historial" % estado)
+	var normal := boton.get_theme_stylebox("normal")
+	var hover := boton.get_theme_stylebox("hover")
+	for lado in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		assert_eq(normal.get_content_margin(lado), hover.get_content_margin(lado), "mismo margen con y sin ratón encima")
+
+
+func test_los_botones_de_enlace_no_recortan_el_texto_al_pasar_el_raton() -> void:
+	for nombre in ["BotonHistorial", "BotonActualizar", "BotonReglas", "BotonRanking", "BotonAjustes"]:
+		_assert_mismo_estilo_que_historial(_boton(nombre))
