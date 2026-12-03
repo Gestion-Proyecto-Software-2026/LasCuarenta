@@ -92,6 +92,29 @@ async function login({ email, password_hash }) {
   };
 }
 
+// Envía el código por correo. Si falla, el fallo no puede llegar al cliente
+// (solo pasaría con cuentas que existen y revelaría cuáles están
+// registradas): se deja en el log y se borra el código que nadie va a recibir.
+async function enviarCodigo(usuarioId, email, codigo, codigoHash) {
+  try {
+    await enviarCorreo({
+      to: email,
+      subject: "Recupera tu contraseña — Cartas Online",
+      text: `Tu código de recuperación es ${codigo}. Caduca en ${CODIGO_TTL_MIN} minutos.`,
+    });
+  } catch (err) {
+    console.error("No se pudo enviar el correo de recuperación:", err);
+    try {
+      await pool.query(
+        "DELETE FROM codigos_recuperacion WHERE usuario_id = $1 AND codigo_hash = $2",
+        [usuarioId, codigoHash],
+      );
+    } catch (errBorrado) {
+      console.error("No se pudo borrar el código no enviado:", errBorrado);
+    }
+  }
+}
+
 async function solicitarRecuperacion({ email }) {
   validarEmail(email);
   const emailNorm = email.toLowerCase();
@@ -106,17 +129,17 @@ async function solicitarRecuperacion({ email }) {
   // correos están registrados.
   if (usuario) {
     const codigo = generarCodigo();
+    const codigoHash = hashCodigo(codigo);
     const expiraEn = new Date(Date.now() + CODIGO_TTL_MIN * 60_000);
     await pool.query(
       `INSERT INTO codigos_recuperacion (usuario_id, codigo_hash, expira_en)
        VALUES ($1, $2, $3)`,
-      [usuario.id, hashCodigo(codigo), expiraEn],
+      [usuario.id, codigoHash, expiraEn],
     );
-    await enviarCorreo({
-      to: emailNorm,
-      subject: "Recupera tu contraseña — Cartas Online",
-      text: `Tu código de recuperación es ${codigo}. Caduca en ${CODIGO_TTL_MIN} minutos.`,
-    });
+    // No se espera al envío: con un SMTP real tarda alrededor de un segundo, y
+    // esa diferencia de tiempo con las cuentas que no existen revelaría cuáles
+    // están registradas. Los fallos se tratan dentro de enviarCodigo.
+    enviarCodigo(usuario.id, emailNorm, codigo, codigoHash);
   }
 
   return {
