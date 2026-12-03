@@ -151,7 +151,25 @@ describe("authService.login", () => {
   });
 });
 
+// El correo se envía sin esperarlo (para no revelar por el tiempo de respuesta
+// qué cuentas existen): esto deja terminar lo pendiente antes de comprobar.
+const esperarSegundoPlano = () => new Promise((r) => setImmediate(r));
+
 describe("authService.solicitarRecuperacion", () => {
+  it("responde sin esperar a que termine el envío del correo", async () => {
+    pool.query
+      .mockResolvedValueOnce({ rows: [{ id: "u1" }] }) // SELECT usuario
+      .mockResolvedValueOnce({ rows: [] }); // INSERT codigo
+    enviarCorreo.mockReturnValueOnce(new Promise(() => {})); // nunca termina
+
+    await expect(
+      authService.solicitarRecuperacion({ email: "ana@test.com" }),
+    ).resolves.toEqual({
+      mensaje: "si el correo existe, se ha enviado un código de recuperación",
+    });
+    expect(enviarCorreo).toHaveBeenCalledTimes(1);
+  });
+
   it("si el correo existe, guarda un código hasheado y envía el correo", async () => {
     pool.query
       .mockResolvedValueOnce({ rows: [{ id: "u1" }] }) // SELECT usuario
@@ -171,6 +189,31 @@ describe("authService.solicitarRecuperacion", () => {
     expect(enviarCorreo).toHaveBeenCalledTimes(1);
     expect(enviarCorreo.mock.calls[0][0].to).toBe("ana@test.com");
     expect(enviarCorreo.mock.calls[0][0].text).toMatch(/\d{6}/);
+  });
+
+  it("si falla el envío, responde igual, borra el código y no propaga el error", async () => {
+    pool.query
+      .mockResolvedValueOnce({ rows: [{ id: "u1" }] }) // SELECT usuario
+      .mockResolvedValueOnce({ rows: [] }) // INSERT codigo
+      .mockResolvedValueOnce({ rows: [] }); // DELETE codigo
+    enviarCorreo.mockRejectedValueOnce(new Error("ECONNREFUSED"));
+    const consola = jest.spyOn(console, "error").mockImplementation(() => {});
+
+    const resultado = await authService.solicitarRecuperacion({
+      email: "ana@test.com",
+    });
+    await esperarSegundoPlano();
+
+    expect(resultado).toEqual({
+      mensaje: "si el correo existe, se ha enviado un código de recuperación",
+    });
+    expect(pool.query).toHaveBeenCalledTimes(3);
+    const [sqlDelete, paramsDelete] = pool.query.mock.calls[2];
+    expect(sqlDelete).toMatch(/DELETE FROM codigos_recuperacion/);
+    const [, paramsInsert] = pool.query.mock.calls[1];
+    expect(paramsDelete).toEqual(["u1", paramsInsert[1]]);
+    expect(consola).toHaveBeenCalled();
+    consola.mockRestore();
   });
 
   it("si el correo no existe, responde igual pero no inserta código ni envía correo", async () => {
