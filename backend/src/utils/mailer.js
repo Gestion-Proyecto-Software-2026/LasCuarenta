@@ -23,12 +23,15 @@ function getTransporter() {
   return transporter;
 }
 
-async function enviarCorreo({ to, subject, text }) {
+// html es opcional; si va, el correo lleva las dos versiones y cada cliente
+// muestra la que sepa.
+async function enviarCorreo({ to, subject, text, html }) {
   await getTransporter().sendMail({
     from: process.env.SMTP_FROM || "no-reply@cartas-online.local",
     to,
     subject,
     text,
+    ...(html ? { html } : {}),
   });
 }
 

@@ -2,6 +2,7 @@ const bcrypt = require("bcrypt");
 const crypto = require("crypto");
 const pool = require("../models/db");
 const { enviarCorreo } = require("../utils/mailer");
+const { construirCorreoRecuperacion } = require("../utils/correoRecuperacion");
 
 // El cliente nunca manda la contraseña en claro: envía su SHA-256 en hex
 // (64 caracteres). El backend aplica bcrypt sobre ese hash antes de guardarlo
@@ -100,12 +101,16 @@ async function login({ email, password_hash }) {
 // Envía el código por correo. Si falla, el fallo no puede llegar al cliente
 // (solo pasaría con cuentas que existen y revelaría cuáles están
 // registradas): se deja en el log y se borra el código que nadie va a recibir.
-async function enviarCodigo(usuarioId, email, codigo, codigoHash) {
+async function enviarCodigo(usuario, email, codigo, codigoHash) {
+  const usuarioId = usuario.id;
   try {
     await enviarCorreo({
       to: email,
-      subject: "Recupera tu contraseña — Cartas Online",
-      text: `Tu código de recuperación es ${codigo}. Caduca en ${CODIGO_TTL_MIN} minutos.`,
+      ...construirCorreoRecuperacion({
+        nombre: usuario.nombre_visible,
+        codigo,
+        minutos: CODIGO_TTL_MIN,
+      }),
     });
   } catch (err) {
     console.error("No se pudo enviar el correo de recuperación:", err);
@@ -128,7 +133,7 @@ async function solicitarRecuperacion({ email }) {
   const emailNorm = email.toLowerCase();
 
   const { rows } = await pool.query(
-    "SELECT id FROM usuarios WHERE email = $1",
+    "SELECT id, nombre_visible FROM usuarios WHERE email = $1",
     [emailNorm],
   );
   const usuario = rows[0];
@@ -166,7 +171,7 @@ async function solicitarRecuperacion({ email }) {
     // No se espera al envío: con un SMTP real tarda alrededor de un segundo, y
     // esa diferencia de tiempo con las cuentas que no existen revelaría cuáles
     // están registradas. Los fallos se tratan dentro de enviarCodigo.
-    enviarCodigo(usuario.id, emailNorm, codigo, codigoHash);
+    enviarCodigo(usuario, emailNorm, codigo, codigoHash);
   }
 
   return { mensaje: MENSAJE_RECUPERACION };

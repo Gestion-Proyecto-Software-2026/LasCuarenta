@@ -69,6 +69,24 @@ describe("mailer.enviarCorreo", () => {
     expect(sendMail.mock.calls[0][0].from).toBe("no-reply@cartas-online.local");
   });
 
+  it("manda también la versión HTML si se la pasan", async () => {
+    process.env.SMTP_HOST = "mailpit";
+    const sendMail = jest.fn().mockResolvedValue({});
+    const { mailer } = cargarMailer({ sendMail });
+
+    await mailer.enviarCorreo({
+      to: "ana@test.com",
+      subject: "S",
+      text: "T",
+      html: "<p>T</p>",
+    });
+
+    expect(sendMail.mock.calls[0][0]).toMatchObject({
+      text: "T",
+      html: "<p>T</p>",
+    });
+  });
+
   it("propaga el error si el servidor SMTP falla", async () => {
     process.env.SMTP_HOST = "mailpit";
     const sendMail = jest.fn().mockRejectedValue(new Error("ECONNREFUSED"));
