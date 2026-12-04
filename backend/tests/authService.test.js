@@ -200,6 +200,7 @@ describe("authService.solicitarRecuperacion", () => {
     expect(enviarCorreo).toHaveBeenCalledTimes(1);
     expect(enviarCorreo.mock.calls[0][0].to).toBe("ana@test.com");
     expect(enviarCorreo.mock.calls[0][0].text).toMatch(/\d{6}/);
+    expect(enviarCorreo.mock.calls[0][0].html).toMatch(/<!DOCTYPE html>/);
   });
 
   it("si falla el envío, responde igual, borra el código y no propaga el error", async () => {
